@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TurkMesh — Gizlilik Politikası / Privacy Policy</title>
+  <style>
+    :root { --bg:#f8fafc; --card:#fff; --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --red:#c8102e; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:'Segoe UI',system-ui,Arial,sans-serif; background:var(--bg); color:var(--ink); line-height:1.65; }
+    .wrap { max-width:860px; margin:32px auto; padding:0 18px 48px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:32px; box-shadow:0 6px 24px rgba(15,23,42,.06); }
+    .banner { text-align:center; margin-bottom:20px; }
+    .banner img { max-width:320px; height:auto; border-radius:10px; }
+    h1 { margin:0 0 6px; font-size:1.75rem; color:var(--ink); }
+    .date { color:var(--muted); font-size:.9rem; margin-bottom:24px; }
+    h2 { margin:26px 0 10px; font-size:1.18rem; color:var(--red); border-bottom:1px solid var(--line); padding-bottom:6px; }
+    ul { padding-left:20px; }
+    li { margin:6px 0; }
+    .box { background:#f0fdf4; border-left:4px solid #15803d; padding:14px 16px; border-radius:10px; color:#14532d; margin:16px 0; }
+    .en { margin-top:34px; padding-top:24px; border-top:2px dashed var(--line); }
+    a { color:#1d4ed8; }
+    footer { text-align:center; margin-top:24px; color:var(--muted); font-size:.86rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="banner">
+        <img src="turkmesh_banner.jpg" alt="TurkMesh" />
+      </div>
+      <h1>TurkMesh Gizlilik Politikası</h1>
+      <div class="date">Son Güncelleme: 15 Aralık 2026 • Paket Kimliği: <code>org.turkmesh.app</code></div>
+
+      <div class="box">
+        <strong>Özet:</strong> TurkMesh kişisel verilerinizi toplamaz, satmaz, üçüncü taraf reklam/analitik sunucularına göndermez. Tüm haberleşme cihazınız ile kendi LoRa radyonuz arasında yerel olarak gerçekleşir.
+      </div>
+
+      <h2>1. Toplanan ve İşlenen Veriler</h2>
+      <p>TurkMesh, merkezi bir sunucuya kullanıcı hesabı veya kişisel veri göndermez. Mesajlar, düğüm listesi ve ayarlar yalnızca telefonunuzun kendi yerel depolama alanında (SQLite/DataStore) saklanır.</p>
+
+      <h2>2. Uygulama İzinleri ve Kullanım Amaçları</h2>
+      <ul>
+        <li><strong>Bluetooth / Yakındaki Cihazlar (<code>BLUETOOTH_SCAN</code>, <code>BLUETOOTH_CONNECT</code>):</strong> Yakınınızdaki LoRa (nRF52840 / ESP32) telsiz modülünü bulmak ve kablosuz bağlanmak için kullanılır.</li>
+        <li><strong>Konum (<code>ACCESS_FINE_LOCATION</code>, <code>ACCESS_COARSE_LOCATION</code>):</strong> Android sisteminde Bluetooth taraması yapmak, haritada kendi konumunuzu göstermek ve <em>yalnızca sizin onayınızla</em> (ör. konum paylaşımı veya Acil SOS) GPS koordinatınızı kendi LoRa cihazınıza iletmek için kullanılır.</li>
+        <li><strong>Arka Plan Servisi (<code>FOREGROUND_SERVICE</code>):</strong> Ekran kapalıyken Bluetooth/USB/TCP üzerinden bağlı LoRa telsizinden gelen mesajları ve acil bildirimleri kesintisiz alabilmek için kullanılır.</li>
+        <li><strong>Bildirimler (<code>POST_NOTIFICATIONS</code>):</strong> Yeni gelen LoRa mesajları ve acil durum uyarılarını göstermek için kullanılır.</li>
+        <li><strong>Yerel Ağ / İnternet (<code>INTERNET</code>, <code>ACCESS_LOCAL_NETWORK</code>):</strong> Yalnızca isteğe bağlı olarak yerel Wi-Fi (TCP 4403) cihazına bağlanmak, harita karolarını indirmek veya kullanıcının kendi yapılandırdığı MQTT sunucusuyla haberleşmek için kullanılır.</li>
+      </ul>
+
+      <h2>3. Üçüncü Taraf Paylaşımı</h2>
+      <p>TurkMesh (F-Droid / OpenStreetMap sürümü) reklam SDK'sı, kullanıcı takip aracı veya analitik servisi içermez. Verileriniz hiçbir üçüncü tarafla paylaşılmaz.</p>
+
+      <h2>4. Açık Kaynak Lisansı</h2>
+      <p>TurkMesh, <a href="https://github.com/meshtastic/Meshtastic-Android" target="_blank" rel="noopener">Meshtastic-Android</a> açık kaynak projesi üzerine <strong>GNU General Public License v3.0 (GPL-3.0)</strong> kapsamında geliştirilmiştir. Kaynak koduna <a href="https://github.com/aytacsunar/turkmesh" target="_blank" rel="noopener">github.com/aytacsunar/turkmesh</a> adresinden erişebilirsiniz.</p>
+
+      <h2>5. İletişim</h2>
+      <p>Gizlilik politikası veya uygulama ile ilgili sorularınız için: <a href="mailto:aytacsunar@gmail.com">aytacsunar@gmail.com</a></p>
+
+      <div class="en">
+        <h1>TurkMesh Privacy Policy (English Summary)</h1>
+        <p><strong>TurkMesh</strong> (<code>org.turkmesh.app</code>) is an open-source (GPL-3.0) off-grid LoRa mesh messaging application derived from Meshtastic-Android. We do not collect, sell, or transmit your personal data to any developer-operated servers.</p>
+        <ul>
+          <li><strong>Location &amp; Bluetooth Permissions:</strong> Used strictly on-device for BLE radio scanning, displaying your position on the map, and optionally transmitting GPS coordinates to your own paired LoRa radio (including user-confirmed Emergency SOS broadcasts).</li>
+          <li><strong>Local Storage Only:</strong> Messages, node databases, and settings remain solely on your device.</li>
+          <li><strong>Contact:</strong> <a href="mailto:aytacsunar@gmail.com">aytacsunar@gmail.com</a></li>
+        </ul>
+      </div>
+    </div>
+    <footer><a href="index.html">← TurkMesh Ana Sayfa</a> • GPL-3.0 Açık Kaynak</footer>
+  </div>
+</body>
+</html>

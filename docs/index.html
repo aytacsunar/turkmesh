@@ -1,13 +1,51 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
-  <meta charset="utf-8">
-  <title>Redirecting...</title>
-  <link rel="canonical" href="en/">
-  <script>location="en/"</script>
-  <meta http-equiv="refresh" content="0; url=en/">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TurkMesh — Türkiye İçin Çevrimdışı LoRa Mesh Uygulaması</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --ink:#f8fafc; --muted:#94a3b8; --red:#e11d48; --line:#334155; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:'Segoe UI',system-ui,Arial,sans-serif; background:var(--bg); color:var(--ink); line-height:1.6; }
+    .wrap { max-width:860px; margin:36px auto; padding:0 18px 48px; text-align:center; }
+    .hero { background:#fff; border-radius:20px; padding:22px; margin-bottom:26px; }
+    .hero img { max-width:100%; max-height:240px; height:auto; border-radius:12px; }
+    h1 { margin:0 0 10px; font-size:2rem; }
+    p.sub { color:var(--muted); max-width:640px; margin:0 auto 24px; font-size:1.05rem; }
+    .btns { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-bottom:32px; }
+    .btn { display:inline-block; padding:12px 22px; border-radius:10px; font-weight:700; text-decoration:none; }
+    .btn-red { background:var(--red); color:#fff; }
+    .btn-ghost { background:var(--card); color:#fff; border:1px solid var(--line); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; text-align:left; }
+    .feat { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
+    .feat h3 { margin:0 0 6px; font-size:1.02rem; }
+    .feat p { margin:0; color:var(--muted); font-size:.92rem; }
+    footer { margin-top:36px; color:var(--muted); font-size:.86rem; }
+    footer a { color:#38bdf8; }
+  </style>
 </head>
 <body>
-  <p>Redirecting to <a href="en/">en/</a>...</p>
+  <div class="wrap">
+    <div class="hero">
+      <img src="turkmesh_banner.jpg" alt="TurkMesh" />
+    </div>
+    <h1>TurkMesh Android</h1>
+    <p class="sub">Türkiye için %100 Türkçe, internet ve baz istasyonu olmadan çalışan açık kaynaklı (GPL-3.0) LoRa Mesh haberleşme uygulaması.</p>
+    <div class="btns">
+      <a class="btn btn-red" href="https://github.com/aytacsunar/turkmesh/actions" target="_blank" rel="noopener">⬇ APK İndir (GitHub)</a>
+      <a class="btn btn-ghost" href="https://github.com/aytacsunar/turkmesh" target="_blank" rel="noopener">💻 Kaynak Kod</a>
+      <a class="btn btn-ghost" href="gizlilik-politikasi.html">🔒 Gizlilik Politikası</a>
+    </div>
+    <div class="grid">
+      <div class="feat"><h3>%100 Türkçe Arayüz</h3><p>Tüm menüler, harita ve radyo/cihaz ayar açıklamaları eksiksiz Türkçe.</p></div>
+      <div class="feat"><h3>Tek Tık TA_Mesh</h3><p>EU_868, MEDIUM_FAST ve TA_Mesh kanalını tek dokunuşla kurar.</p></div>
+      <div class="feat"><h3>Tek Tuş ACİL SOS</h3><p>2 aşamalı onayla GPS konumu ve pil yüzdesini Kanal 0'dan yayınlar.</p></div>
+      <div class="feat"><h3>Çevrimdışı Rehber</h3><p>13 donanım bağlantı şeması ve solar kurulum makalesi uygulamanın içinde gömülü.</p></div>
+    </div>
+    <footer>
+      Meshtastic (GPL-3.0) tabanlıdır • <a href="gizlilik-politikasi.html">Gizlilik Politikası</a> • <a href="https://github.com/aytacsunar/turkmesh">GitHub</a>
+    </footer>
+  </div>
 </body>
 </html>
