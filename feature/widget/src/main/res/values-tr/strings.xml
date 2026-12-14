@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_local_stats_label">TurkMesh</string>
+    <string name="widget_local_stats_description">Bağlı cihazınızın kanal kullanımı, pil, çevrimiçi düğüm ve çalışma süresi</string>
+    <string name="widget_node_tracker_label">Düğüm Takipçisi</string>
+    <string name="widget_node_tracker_description">Seçtiğiniz tek bir düğümün pil, sinyal ve son duyulma bilgisi</string>
+    <string name="widget_telemetry_label">Telemetri</string>
+    <string name="widget_telemetry_description">Seçili düğümden ortam, hava kalitesi ve güç ölçümleri</string>
+</resources>
