@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meshtastic Acemi Kullanıcı Kurulum ve Bağlantı Şemaları Kılavuzu</title>
+  <style>
+    :root {
+      --bg: #080f1e;
+      --surface: #0f172a;
+      --card: #152138;
+      --border: #243554;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a78bfa;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 48%);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    header {
+      position: sticky; top: 0; z-index: 60;
+      background: rgba(8, 15, 30, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 1380px; margin: 0 auto; padding: 16px 24px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .brand h1 { font-size: 1.32rem; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; }
+    .brand p { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
+    .search-box {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 14px; min-width: 280px;
+    }
+    .search-box input {
+      background: transparent; border: none; outline: none; color: var(--text);
+      font-size: 0.9rem; width: 100%;
+    }
+    .search-box input::placeholder { color: #64748b; }
+
+    .container { max-width: 1380px; margin: 0 auto; padding: 24px; }
+
+    /* Golden Rules for Beginners */
+    .rules-box {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.12), rgba(245, 158, 11, 0.1));
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 24px;
+    }
+    .rules-title {
+      font-size: 1rem; font-weight: 800; color: #fde68a; margin-bottom: 12px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .rules-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px;
+    }
+    .rule-item {
+      background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(245, 158, 11, 0.25);
+      border-radius: 10px; padding: 11px 13px; font-size: 0.83rem; color: #e2e8f0;
+    }
+    .rule-item > strong:first-child { display: block; color: #fef08a; margin-bottom: 3px; font-size: 0.86rem; }
+
+    /* Filter Tabs */
+    .tabs { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 22px; }
+    .tab-btn {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+      padding: 9px 16px; border-radius: 999px; font-size: 0.86rem; font-weight: 700;
+      cursor: pointer; transition: all 0.16s ease;
+    }
+    .tab-btn:hover { border-color: var(--cyan); color: #ffffff; }
+    .tab-btn.active { background: var(--cyan); color: #082f49; border-color: var(--cyan); }
+
+    /* Cards Grid */
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 22px;
+    }
+    @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; display: flex; flex-direction: column;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .card:hover {
+      transform: translateY(-3px); border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 16px 34px rgba(0, 0, 0, 0.4);
+    }
+    .thumb-wrap {
+      position: relative; background: #f8fafc; aspect-ratio: 16 / 10;
+      overflow: hidden; cursor: zoom-in; border-bottom: 1px solid var(--border);
+    }
+    .thumb-wrap img {
+      width: 100%; height: 100%; object-fit: contain; display: block; transition: transform 0.25s ease;
+    }
+    .thumb-wrap:hover img { transform: scale(1.03); }
+    .zoom-hint {
+      position: absolute; bottom: 10px; right: 10px;
+      background: rgba(15, 23, 42, 0.88); color: #f8fafc;
+      font-size: 0.74rem; font-weight: 700; padding: 5px 10px;
+      border-radius: 999px; border: 1px solid rgba(255,255,255,0.2); pointer-events: none;
+    }
+    .diff-pill {
+      position: absolute; top: 10px; left: 10px;
+      font-size: 0.72rem; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9); color: #ffffff; border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .card-body {
+      padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 11px; flex: 1;
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge {
+      font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 6px;
+    }
+    .b-nrf { background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .b-esp { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .b-pwr { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .b-map { background: rgba(168, 85, 247, 0.16); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35); }
+
+    .card h2 { font-size: 1.06rem; font-weight: 800; color: #ffffff; }
+    .desc { font-size: 0.86rem; color: var(--muted); }
+
+    .sec-lbl {
+      font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--cyan); margin-bottom: 5px;
+    }
+    .steps {
+      list-style: none; display: flex; flex-direction: column; gap: 6px;
+      background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border);
+      border-radius: 10px; padding: 11px 13px;
+    }
+    .steps li { font-size: 0.82rem; color: #cbd5e1; display: flex; gap: 8px; align-items: flex-start; }
+    .steps li::before { content: "▸"; color: var(--cyan); font-weight: 800; flex-shrink: 0; }
+
+    /* Dedicated Warning & Mistake Box per Schematic */
+    .warn-box {
+      background: rgba(239, 68, 68, 0.09);
+      border: 1px solid rgba(239, 68, 68, 0.38);
+      border-left: 4px solid var(--red);
+      border-radius: 10px;
+      padding: 10px 13px;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .warn-title {
+      font-size: 0.76rem; font-weight: 800; color: #fca5a5; text-transform: uppercase; letter-spacing: 0.03em;
+    }
+    .warn-box ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    .warn-box li { font-size: 0.8rem; color: #fecaca; display: flex; gap: 6px; align-items: flex-start; }
+    .warn-box li::before { content: "⚠️"; font-size: 0.76rem; flex-shrink: 0; }
+
+    code {
+      font-family: 'Consolas', monospace;
+      background: rgba(56, 189, 248, 0.14); color: #7dd3fc;
+      padding: 1px 5px; border-radius: 4px; font-size: 0.79rem;
+    }
+    .warn-box code { background: rgba(239, 68, 68, 0.22); color: #fde047; }
+
+    .card-actions {
+      margin-top: auto; padding-top: 8px; display: flex; gap: 10px; flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      font-size: 0.83rem; font-weight: 700; padding: 9px 14px; border-radius: 9px;
+      text-decoration: none; cursor: pointer; border: 1px solid transparent; transition: 0.15s;
+    }
+    .btn-primary { background: var(--cyan); color: #082f49; flex: 1; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-ghost { background: transparent; color: #cbd5e1; border-color: var(--border); }
+    .btn-ghost:hover { border-color: var(--cyan); color: #ffffff; }
+
+    /* Troubleshooting & Checklist Sections */
+    .bottom-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 30px;
+    }
+    @media (max-width: 960px) { .bottom-grid { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px;
+    }
+    .panel h3 { font-size: 1.08rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+
+    .progress-wrap {
+      height: 10px; background: var(--surface); border-radius: 99px; overflow: hidden; margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+    .progress-bar {
+      height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--green)); transition: width 0.2s;
+    }
+    .chk-list { display: flex; flex-direction: column; gap: 8px; }
+    .chk-item {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; cursor: pointer; font-size: 0.85rem; user-select: none;
+    }
+    .chk-item input { width: 17px; height: 17px; accent-color: var(--green); cursor: pointer; }
+    .chk-item.done { border-color: var(--green); color: #86efac; text-decoration: line-through; opacity: 0.85; }
+
+    details.faq {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 14px; margin-bottom: 8px;
+    }
+    details.faq summary { cursor: pointer; font-weight: 700; font-size: 0.87rem; color: #f8fafc; }
+    details.faq p { margin-top: 7px; font-size: 0.83rem; color: #cbd5e1; }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.95); z-index: 200;
+      display: none; flex-direction: column;
+    }
+    .lightbox.open { display: flex; }
+    .lb-bar {
+      display: flex; align-items: center; justify-content: space-between; padding: 12px 20px;
+      background: rgba(15, 23, 42, 0.96); border-bottom: 1px solid var(--border); gap: 10px; flex-wrap: wrap;
+    }
+    .lb-title { font-size: 0.98rem; font-weight: 800; color: #ffffff; }
+    .lb-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .lb-btn {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 0.84rem; text-decoration: none;
+    }
+    .lb-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .lb-stage {
+      flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px;
+    }
+    .lb-stage img {
+      max-width: 95%; max-height: 83vh; background: #ffffff; border-radius: 10px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65); transform-origin: center center; transition: transform 0.12s ease-out;
+    }
+    .lb-footer {
+      padding: 10px 20px; background: rgba(15, 23, 42, 0.96); border-top: 1px solid var(--border);
+      font-size: 0.83rem; color: #fecaca; text-align: center;
+    }
+    footer { text-align: center; padding: 28px 16px 40px; color: #64748b; font-size: 0.82rem; }
+    .empty-state {
+      grid-column: 1 / -1; text-align: center; padding: 48px 20px; color: var(--muted);
+      background: var(--card); border-radius: var(--radius); border: 1px dashed var(--border);
+    }
+    @media print {
+      header, .tabs, .card-actions, .zoom-hint, .lightbox { display: none !important; }
+      body { background: #ffffff; color: #000000; }
+      .card, .panel, .rules-box { break-inside: avoid; border: 1px solid #cbd5e1; background: #ffffff; color: #000000; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>📘 Meshtastic Acemi Kullanıcı Bağlantı Şemaları Kılavuzu</h1>
+        <p>Adım adım pin eşleştirmeleri • Her şemaya özel kritik hata ve güvenlik uyarıları • 13 Görsel Şema</p>
+      </div>
+      <div class="search-box">
+        <span>🔍</span>
+        <input id="searchInput" type="text" placeholder="Kart, pin veya hata ara (ör. 100k, ESP-32S, -2, Wio)..." />
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 5 Golden Rules for Beginners -->
+    <section class="rules-box" aria-label="Yeni Başlayanlar İçin 5 Altın Kural">
+      <div class="rules-title">🛡️ Yeni Başlayanlar İçin 5 Altın Güvenlik Kuralı (Kablo Takmadan Önce Oku!)</div>
+      <div class="rules-grid">
+        <div class="rule-item">
+          <strong>1. Antensiz Güç Verme!</strong>
+          868 MHz (veya 433 MHz) anteni vidalamadan karta USB/pil takma. Antensiz yayın yaparsa LoRa modülünün RF çıkışı yanabilir.
+        </div>
+        <div class="rule-item">
+          <strong>2. LoRa Modülü Sadece 3.3V!</strong>
+          <code>NTR08</code>, <code>LTR28</code>, <code>Wio-SX1262</code> ve <code>Ra-02</code> kesinlikle <strong>3.3V</strong> ile çalışır. <code>5V</code> pinine değdirmek modülü anında bozar.
+        </div>
+        <div class="rule-item">
+          <strong>3. Tüm GND'ler Ortak Olmalı</strong>
+          İşlemci, LoRa, pil şarj devresi ve sensörlerin eksi (<code>GND</code>) hatları mutlaka birbirine bağlı olmalıdır; yoksa veri akmaz.
+        </div>
+        <div class="rule-item">
+          <strong>4. "1 Pin Kayma" Kontrolü</strong>
+          En sık yapılan hata kabloyu 1 pin aşağı/yukarı takmaktır. Güç vermeden önce özellikle <code>NRST</code>, <code>DIO1</code> ve <code>VCC</code> pinlerini şemayla tek tek say.
+        </div>
+        <div class="rule-item">
+          <strong>5. Data Destekli USB Kablo</strong>
+          LED yanıyor ama bilgisayarda COM port çıkmıyorsa taktığın kablo sadece şarj kablosudur. Veri aktaran bir USB kablo kullan.
+        </div>
+      </div>
+    </section>
+
+    <div class="tabs" id="tabs">
+      <button class="tab-btn active" data-cat="all">Tümü (13)</button>
+      <button class="tab-btn" data-cat="nrf">nRF52840 / Pro Micro (3)</button>
+      <button class="tab-btn" data-cat="esp">ESP32 Modelleri (4)</button>
+      <button class="tab-btn" data-cat="power">Güç, Solar & Tam Sistem (6)</button>
+    </div>
+
+    <section class="grid" id="cardsGrid"></section>
+
+    <div class="bottom-grid">
+      <!-- Interactive Pre-Flight Checklist -->
+      <section class="panel">
+        <h3>✅ Enerji Vermeden Önce Kontrol Listesi (<span id="chkPct">0%</span>)</h3>
+        <div class="progress-wrap"><div class="progress-bar" id="chkBar"></div></div>
+        <div class="chk-list" id="checklist">
+          <label class="chk-item"><input type="checkbox" /> 868 MHz (veya 433 MHz) anten modüle sıkıca takıldı.</label>
+          <label class="chk-item"><input type="checkbox" /> LoRa beslemesi <code>5V</code> değil, <strong><code>3.3V / VCC</code></strong> pinine bağlı.</label>
+          <label class="chk-item"><input type="checkbox" /> Tüm kartların <strong><code>GND</code></strong> hatları ortak birleştirildi.</label>
+          <label class="chk-item"><input type="checkbox" /> <code>SCK / MISO / MOSI / CS / NRST / DIO1 / BUSY</code> 1 pin kaymadan doğrulandı.</label>
+          <label class="chk-item"><input type="checkbox" /> Pil kutupları (<code>B+</code> kırmızı, <code>B-</code> siyah) ve <code>1N5819</code> diyot çizgi yönü kontrol edildi.</label>
+          <label class="chk-item"><input type="checkbox" /> Meshtastic ayarları: <code>EU_868</code> • <code>MEDIUM_FAST</code> • Kanal 0: <code>TA_Mesh</code>.</label>
+        </div>
+      </section>
+
+      <!-- Beginner Troubleshooting FAQ -->
+      <section class="panel">
+        <h3>🛠️ Sık Karşılaşılan Hatalar ve Hızlı Çözümleri</h3>
+        <details class="faq" open>
+          <summary>❌ "No radio" veya "SX126x init result -2" hatası alıyorum</summary>
+          <p>İşlemci LoRa çipinden hiç cevap alamıyor demektir. %90 sebebi <strong>1 pin aşağı/yukarı kayma</strong>, <code>MOSI/MISO</code> tersliği veya gevşek/kopuk bir jumper kablodur. Özellikle <code>NRST</code> ve <code>BIND (BUSY)</code> pinlerini şemadan tek tek sayın.</p>
+        </details>
+        <details class="faq">
+          <summary>❌ ESP32'ye yazılım yüklerken "Wrong boot mode (0x13)" diyor</summary>
+          <p>Kart otomatik indirme moduna geçemedi. Kart üzerindeki <strong><code>IO0 (BOOT)</code></strong> tuşuna basılı tutun → <strong><code>EN (RST)</code></strong> tuşuna bir kez basıp bırakın → sonra <code>IO0</code>'ı bırakıp yüklemeyi <code>--before no_reset</code> ile başlatın.</p>
+        </details>
+        <details class="faq">
+          <summary>❌ LED yanıyor ama Windows COM portu görmüyor</summary>
+          <p>Kullandığınız Micro-USB / Type-C kablo <strong>sadece şarj kablosudur</strong> (içinde veri teli yoktur) veya soket temassızlık yapıyordur. Veri destekli başka bir kabloyla doğrudan anakart USB portuna takın.</p>
+        </details>
+        <details class="faq">
+          <summary>❌ Mesaj atınca cihaz reset atıyor (Brownout)</summary>
+          <p>+20 dBm yayın anında LoRa ~120 mA ani akım çeker. Zayıf USB kablosu veya küçük 3.3V regülatörde voltaj çöker. Daha kalın USB kablo, <code>470 µF</code> kondansatör kullanın veya TX gücünü <code>14 dBm</code>'e düşürün.</p>
+        </details>
+        <details class="faq">
+          <summary>❌ Telefonda Bluetooth cihazı görünmüyor</summary>
+          <p>1) ESP32'de <strong>Wi-Fi açıksa Bluetooth otomatik kapanır</strong> (ikisi aynı anda çalışmaz). 2) nRF52840'ta cihaz zaten başka bir telefona/PC'ye bağlıysa görünmez; diğer cihazdan bağlantıyı kesin. Sabit PIN: <code>123456</code>.</p>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    Meshtastic Acemi Kullanıcı Kurulum Kılavuzu • Tüm görseller <code>schematics/</code> klasöründeki PNG dosyalarından yüklenir. Yazdırmak için <code>Ctrl + P</code> kullanabilirsiniz.
+  </footer>
+
+  <!-- Full-Screen Zoomable Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <div class="lb-bar">
+      <div class="lb-title" id="lbTitle">Şema</div>
+      <div class="lb-controls">
+        <button class="lb-btn" id="lbPrev">◀ Önceki</button>
+        <button class="lb-btn" id="lbNext">Sonraki ▶</button>
+        <button class="lb-btn" id="lbZoomOut">−</button>
+        <button class="lb-btn" id="lbZoomReset">100%</button>
+        <button class="lb-btn" id="lbZoomIn">+</button>
+        <a class="lb-btn" id="lbOpenRaw" href="#" target="_blank" rel="noopener">↗ Yeni Sekme</a>
+        <button class="lb-btn" id="lbClose">✕ Kapat</button>
+      </div>
+    </div>
+    <div class="lb-stage" id="lbStage">
+      <img id="lbImg" src="" alt="" />
+    </div>
+    <div class="lb-footer" id="lbCaption"></div>
+  </div>
+
+  <script>
+    const SCHEMATICS = [
+      {
+        file: "schematics/esp32s_ltr28_ntr08_sema.png",
+        article: "rehberler/01-esp32s-ltr28-ntr08.html",
+        title: "1. NodeMCU ESP-32S (BGZ5 / BGZ6) ↔ LTR28RSH8 / NTR08RSH8",
+        cat: "esp",
+        diff: "🟢 Kolay • 10 dk",
+        badges: [["NodeMCU ESP-32S", "b-esp"], ["BGZ5 / BGZ6 • +20 dBm", "b-nrf"]],
+        desc: "Wi-Fi + Bluetooth + 868 MHz LoRa destekli sabit ev/gateway kurulumu. Hem LTR28RSH8 hem NTR08RSH8 modülleriyle birebir 9 kabloda çalışır.",
+        steps: [
+          "Güç: <code>3V3 → VCC</code> (Kırmızı) ve <code>GND → GND</code> (Siyah). 5V pinini kesinlikle kullanma.",
+          "Sol 6'lı SPI bloğu: <code>P14→NRST</code>, <code>P5→NSS</code>, <code>P18→SCK</code>, <code>P23→MOSI</code>, <code>P19→MISO</code>, <code>P32→BIND</code>.",
+          "Kesme pini: <code>P33 → DIO1</code>. Modülün sağındaki <code>OIND</code> pini boş bırakılır."
+        ],
+        warnings: [
+          "En sık hata: Sol 6 kabloyu en üstteki <code>NRST</code> yerine 1 pin aşağıdan takmak (en alttaki <code>GND</code> boş kalmalıdır!).",
+          "Sağ sırada <code>DIO1</code> ile <code>VCC</code> arasında <strong>1 adet boş GND pini</strong> bulunur — Kahverengi kabloyu yanlışlıkla GND'ye takma!",
+          "Yazılım yüklerken kopma olursa sadece <code>3V3</code> kablosunu geçici çıkarıp <code>IO0 + EN</code> ile yükle."
+        ]
+      },
+      {
+        file: "schematics/wiring_diagram.png",
+        article: "rehberler/02-promicro-nrf-ntr08.html",
+        title: "2. Pro Micro nRF52840 (BGZ1 / BGZ2) ↔ NTR08RSH8 (868 MHz)",
+        cat: "nrf",
+        diff: "🟢 Kolay • 10 dk",
+        badges: [["Pro Micro nRF52840", "b-nrf"], ["Pille 7–10 Gün • Resmi UF2", "b-esp"]],
+        desc: "Çok düşük güç tüketimli, tek 18650 pille 1 haftadan fazla giden temel Meshtastic düğümü. Resmi nrf52_promicro_diy_tcxo yazılımıyla doğrudan çalışır.",
+        steps: [
+          "Güç: <code>VCC (3.3V) → VCC</code> ve <code>GND → GND</code>. Pil bağlanacaksa <code>B+ / RAW</code> hattından verilir.",
+          "SPI: <code>111 → SCK</code>, <code>002 → MISO</code>, <code>115 → MOSI</code>, <code>113 → NSS (CS)</code>.",
+          "Kontrol: <code>009 → NRST</code>, <code>010 → DIO1</code>, <code>029 → BIND (BUSY)</code>, <code>OIND</code> boş."
+        ],
+        warnings: [
+          "Pro Micro dahili 3.3V regülatörü zayıftır: <code>20 dBm</code>'de reset atarsa TX gücünü <code>14 dBm</code>'de kullan.",
+          "İlk kez <code>EU_868</code> seçerken <code>v2.7.26</code> sürümünde donma olursa cihazı USB'den resetleyip tekrar kontrol et.",
+          "<code>LTR28RSH8</code> bazı serilerde Pro Micro ile <code>-707</code> verebilir; Pro Micro için <code>NTR08RSH8</code> önerilir."
+        ]
+      },
+      {
+        file: "schematics/promicro_nrf_wio_sx1262_sema.png",
+        article: "rehberler/03-promicro-nrf-wio-sx1262.html",
+        title: "3. Pro Micro nRF52840 (BGZ1) ↔ Wio-SX1262 for XIAO (113010003)",
+        cat: "nrf",
+        diff: "🟢 Kolay • 12 dk",
+        badges: [["nRF52840", "b-nrf"], ["1.8V TCXO • +22 dBm", "b-esp"]],
+        desc: "Seeed Studio'nun ısı kararlı (TCXO) ve +22 dBm güçlü Wio-SX1262 modülünü 10 jumper kabloyla Pro Micro nRF52840'a bağlama şeması.",
+        steps: [
+          "Güç: <code>VCC (3.3V) → 3V3</code>, <code>GND → GND</code>. (Wio üzerindeki <code>5V</code> pini kesinlikle boş!)",
+          "SPI + Kontrol: <code>111→D8</code>, <code>002→D9</code>, <code>115→D10</code>, <code>113→D4</code>, <code>009→D2</code>, <code>010→D1</code>, <code>029→D3</code>.",
+          "RF Anahtarı: Resmi BGZ1 yazılımında <code>017</code> pini <code>RXEN</code>'dir → <code>017 → D5</code> bağlanır."
+        ],
+        warnings: [
+          "Wio-SX1262'deki <code>D5 (RXEN)</code> pini <code>017</code>'ye bağlanmazsa cihaz gönderim/alım geçişini yapamaz (sağır kalır)!",
+          "Anten soketi SMA değil <strong>U.FL (IPEX)</strong>'tir; takarken bastırıp tık sesini duy, zorlayıp kırma.",
+          "<code>D0</code>, <code>D6</code>, <code>D7</code> ve <code>5V</code> pinleri boş kalır."
+        ]
+      },
+      {
+        file: "schematics/nrf_pil_olcum_100k_sema.png",
+        article: "rehberler/04-nrf-pil-olcum-100k.html",
+        title: "4. Pro Micro nRF52840 + TP4056 + 18650 Pil Ölçümü (2× 100kΩ)",
+        cat: "nrf",
+        diff: "🟡 Orta • 15 dk",
+        badges: [["Pil Yüzdesi", "b-pwr"], ["ADC Pin 031", "b-nrf"]],
+        desc: "Meshtastic uygulamasında gerçek 18650 pil voltajı ve yüzdesini güvenle okumak için 2 adet 100 kΩ dirençle gerilim bölücü devresi.",
+        steps: [
+          "1. direnç: <code>Pil + (B+)</code> → <code>100 kΩ</code> → Pro Micro <code>031 (P0.31)</code> pinine bağlanır.",
+          "2. direnç: Aynı <code>031</code> pininden → <code>100 kΩ</code> → <code>GND</code>'ye bağlanır.",
+          "Meshtastic Uygulaması → <strong>Power → ADC Multiplier Override</strong> değerini <code>2.00 – 2.04</code> yap."
+        ],
+        warnings: [
+          "\"Kısa devre yapar mı?\" — <strong>Hayır!</strong> 200 kΩ dirençten sadece <code>0.021 mA (21 µA)</code> akar, pili bitirmez.",
+          "<strong>Dirençsiz doğrudan 4.2V'u <code>031</code> pinine bağlama!</strong> nRF52840 ADC pini en fazla 3.3V dayanır, dirençsiz yanar.",
+          "<code>ADC Multiplier Override</code> ayarını yapmazsan pil voltajı gerçek değerinin yarısı (~2.0V) görünür."
+        ]
+      },
+      {
+        file: "schematics/esp32_tp4056_18650_sema.png",
+        article: "rehberler/05-esp32-tp4056-mt3608-ups.html",
+        title: "5. ESP32 + TP4056 + 18650 + MT3608 (5.0V) Pil / UPS Besleme",
+        cat: "esp",
+        diff: "🟡 Orta • 20 dk",
+        badges: [["18650 Pil / UPS", "b-pwr"], ["5.0V Boost + Koruma", "b-esp"]],
+        desc: "ESP32'yi tek 18650 pille tam kapasite çalıştırmak ve elektrik kesilince kapanmayan mini UPS olarak kullanmak için korumalı güç devresi.",
+        steps: [
+          "DW01 korumalı <code>TP4056 OUT+ / OUT-</code> çıkışını <code>MT3608</code> girişine bağla.",
+          "<strong>ESP32'yi bağlamadan önce</strong> multimetre ile <code>MT3608</code> vidasını çevirip çıkışı tam <strong>5.0V</strong> ayarla.",
+          "Çıkışa seri <code>1N5819</code> diyot (çizgili uç ESP32'ye bakar) ve ESP32 <code>5V/VIN</code> girişine paralel <code>470 µF</code> kondansatör ekle."
+        ],
+        warnings: [
+          "<strong>KRİTİK:</strong> <code>MT3608</code> fabrikadan 12V–24V ayarlı gelebilir! Multimetreyle <strong>5.0V</strong> yapmadan ESP32'ye bağlarsan kart anında yanar.",
+          "<code>1N5819</code> diyot takılmazsa PC USB kablosu takılıyken 5V geri akıp <code>MT3608</code>'e zarar verebilir.",
+          "<code>470 µF</code> kondansatörün eksi (beyaz şeritli) bacağı mutlaka <code>GND</code>'ye gelmelidir (ters takılırsa patlar!)."
+        ]
+      },
+      {
+        file: "schematics/esp32_ntr08rsh8_868_baglanti.png",
+        article: "rehberler/06-esp32d-ntr08-diy-v1.html",
+        title: "6. ESP32-32D (38-Pin) ↔ NTR08RSH8 (Alternatif DIY v1 Pinout)",
+        cat: "esp",
+        diff: "🟢 Kolay • 10 dk",
+        badges: [["ESP32-32D", "b-esp"], ["DIY v1 Alternatif", "b-nrf"]],
+        desc: "Standart Meshtastic DIY v1 pin dizilimi (SCK=5) ile ESP32-32D kartına 868 MHz NTR08RSH8 bağlama şeması.",
+        steps: [
+          "Şemadaki <code>SCK=5</code>, <code>MISO=19</code>, <code>MOSI=27</code>, <code>CS=18</code> standart DIY v1 pinlerini takip et.",
+          "Besleme <code>3V3 → VCC</code> ve ortak <code>GND → GND</code>.",
+          "Resmi Meshtastic Web Flasher'dan <code>DIY v1</code> hedefini yükleyerek doğrudan kullanabilirsin."
+        ],
+        warnings: [
+          "<strong>Karıştırma!</strong> Bu şema standart <code>DIY v1 (SCK=5)</code> içindir; bizim özel <code>BGZ5/BGZ6</code> firmware'imiz 1 numaralı şemayı (<code>SCK=18</code>) kullanır.",
+          "Yanlış pinout yazılımı yüklersen cihaz <code>No SX1262 radio (-2)</code> verir; hangi yazılımı yüklediysen onun şemasına uy."
+        ]
+      },
+      {
+        file: "schematics/esp32_ra02_baglanti.png",
+        article: "rehberler/07-esp32-ra02-433mhz.html",
+        title: "7. ESP32 (38-Pin) ↔ Ra-02 (SX1278 — 433 MHz Bandı)",
+        cat: "esp",
+        diff: "🟢 Kolay • 10 dk",
+        badges: [["EU_433 Bandı", "b-map"], ["SX1278 / Ra-02", "b-esp"]],
+        desc: "433 MHz bandında çalışan AI-Thinker Ra-02 (SX1278) modülünün ESP32-32D kartına bağlantı şeması.",
+        steps: [
+          "Modülün üzerindeki IPEX konnektöre mutlaka <strong>433 MHz</strong> anten tak.",
+          "Güç <code>3.3V → VCC</code>, <code>GND → GND</code> ve SPI pinlerini şemaya göre eşleştir.",
+          "Meshtastic uygulamasında bölgeyi <code>EU_868</code> değil <strong><code>EU_433</code></strong> seç."
+        ],
+        warnings: [
+          "<strong>Frekans Uyumsuzluğu:</strong> 433 MHz <code>Ra-02</code> modülü, 868 MHz <code>BGZ / TA_Mesh</code> cihazlarıyla havadan haberleşemez!",
+          "868 MHz anteni 433 MHz modüle takmak menzili çok düşürür ve SWR nedeniyle modülü ısıtır."
+        ]
+      },
+      {
+        file: "schematics/nrf_ekonomik_balkon_solar_sema.png",
+        article: "rehberler/08-nrf-ekonomik-balkon-solar.html",
+        title: "8. Ekonomik Balkon / Bahçe Solar nRF52840 Tam Bağlantı Şeması",
+        cat: "power",
+        diff: "🟢 Kolay-Orta • 20 dk",
+        badges: [["Ekonomik Solar • 6V 2W–3W", "b-pwr"], ["Pro Micro nRF52840 • 15–18 Gün Pil", "b-nrf"]],
+        desc: "En ucuz ve en verimli 7/24 güneş enerjili Meshtastic kurulumu: 6V 2W–3W güneş paneli, 1N5819 koruma diyotu, DW01 korumalı TP4056, 2× paralel 18650 (5000–6000 mAh), 2× 100kΩ pil yüzdesi ölçümü, Pro Micro nRF52840 ve NTR08RSH8 (868 MHz).",
+        steps: [
+          "Solar Giriş: Panel <code>PV+ → 1N5819</code> (gri çizgi TP4056'ya bakacak) → <code>TP4056 IN+</code>; <code>PV- → IN-</code>.",
+          "Pil & Anahtar: 2 adet <strong>eşit voltajlı</strong> 18650'yi paralel (<code>+</code> ile <code>+</code>, <code>-</code> ile <code>-</code>) <code>B+ / B-</code>'ye bağla; <code>OUT+ → AÇ/KAPA anahtar → Pro Micro RAW/B+</code>; <code>OUT- → Ortak GND</code>.",
+          "Pil Ölçümü: <code>Anahtar çıkışı → 100kΩ → 031 (ADC) → 100kΩ → GND</code>. Meshtastic uygulamasında <code>Power → ADC Multiplier Override = 2.02</code> gir.",
+          "LoRa Radyo: Pro Micro <code>VCC (3.3V)</code> ve <code>GND</code>'yi NTR08RSH8'e ver; SPI pinlerini (<code>009→NRST, 113→NSS, 111→SCK, 115→MOSI, 002→MISO, 029→BIND, 010→DIO1</code>) bağla."
+        ],
+        warnings: [
+          "<strong>18650 Paralel Kuralı:</strong> İki pili paralel bağlamadan önce voltajları eşit olmalı (fark <strong>&lt; 0.1V</strong>); yoksa dolu pil boş pile aşırı akım basar ve ısınır!",
+          "<strong>Dirençsiz 031'e Bağlama:</strong> Pilin <code>4.2V</code> ucunu 2× <code>100kΩ</code> bölücü olmadan doğrudan <code>031</code> pinine bağlarsan nRF ADC pini yanar.",
+          "<strong>Max 6.5V Panel:</strong> 12V güneş panelini doğrudan <code>TP4056</code>'ya bağlama, çip anında yanar! <code>5.5V–6V</code> panel kullan.",
+          "<strong>Antensiz Açma:</strong> 868 MHz SMA anteni sıkıca takmadan <code>AÇ/KAPA</code> anahtarını açma."
+        ]
+      },
+      {
+        file: "schematics/nrf_cati_365gun_solar_sema.png",
+        article: "rehberler/09-nrf-cati-365gun-solar.html",
+        title: "9. 365 Gün Kaya Gibi Çatı / Dağ Rölesi (nRF52840) — Kış & Bulutlu Hafta Garantili",
+        cat: "power",
+        diff: "🟠 Orta-İleri • 35 dk",
+        badges: [["6V 5W–6W MPPT • 365 Gün", "b-pwr"], ["4× 18650 (10–12 Ah) • 30–35 Gün Pil", "b-nrf"]],
+        desc: "2 hafta aralıksız kapalı kış havasında bile düşmeyen çatı/dağ istasyonu: 6V 5W–6W monokristal panel, 1N5822, CN3791 6V MPPT, 1S 3A BMS + 4× paralel 18650 (10–12 Ah), 3A sigorta, 470µF, 2× 100kΩ ADC, Pro Micro nRF52840 ve NTR08RSH8 (5–6 dBi fiberglas anten).",
+        steps: [
+          "Solar & MPPT: <code>6V 5W–6W Panel PV+ → 1N5822</code> (gri çizgi MPPT'ye) → <code>CN3791 PV+</code>; <code>PV- → PV-</code>.",
+          "Pil Bankası: 4 adet <strong>eşit voltajlı (&lt;0.1V)</strong> 18650'yi <code>1S 3A BMS</code>'e paralel bağla; <code>BAT+</code> hattına <code>3A sigorta</code> koy.",
+          "Güç & Pil Ölçümü: <code>SYS+ → AÇ/KAPA → Pro Micro RAW/B+</code>, araya <code>470µF 10V</code> ekle; <code>2× 100kΩ</code> bölücüyü <code>031</code> pinine bağla ve <code>ADC Multiplier Override = 2.02</code> gir.",
+          "Radyo & Kutu: <code>NTR08RSH8</code> SPI pinlerini bağla, IP65 beyaz kutuya yerleştir, 5–6 dBi fiberglas anteni aşağıdan damla halkasıyla gir."
+        ],
+        warnings: [
+          "<strong>4× 18650 Eşit Voltaj Kuralı:</strong> Paralel bağlamadan 4 pilin de voltaj farkı <strong>&lt; 0.1V</strong> olmalı!",
+          "<strong>Sıfır Altı Donma:</strong> 0°C altına düşen dağ tepelerinde standart Li-Ion şarj etme; <code>2× 32700 LiFePO4 (3.2V 12Ah) + TP5000 + NTC</code> kullan.",
+          "<strong>Su & Yoğuşma:</strong> Anten kablosu kutuya mutlaka <strong>alttan</strong> girmeli; nefes valfi ve silikon conta kullan.",
+          "<strong>Çatıya Çıkmadan 48 Saat Test:</strong> Yerde 48 saat kesintisiz çalıştırıp uzaktan pil yüzdesini ve Admin kanalını doğrula."
+        ]
+      },
+      {
+        file: "schematics/esp32s_solar_tam_sema.png",
+        article: "rehberler/10-esp32s-solar-tam.html",
+        title: "10. ESP-32S (BGZ5 / BGZ6) Solar Meshtastic İstasyonu — Tam Bağlantı Şeması",
+        cat: "power",
+        diff: "🟡 Orta • 25 dk",
+        badges: [["12V Solar • 10W–20W", "b-pwr"], ["NodeMCU ESP-32S • 12V 7Ah–9Ah", "b-esp"]],
+        desc: "ESP-32S (BGZ5/BGZ6) için 7/24 kararlı çalışan 12V solar kurulum: 12V 10W–20W panel, 10A PWM solar kontrol, 12V 7Ah–9Ah akü, 5A sigorta, 5V 3A Buck (LM2596/MP1584), 470µF kondansatör ve LTR28RSH8 / NTR08RSH8 (+20 dBm).",
+        steps: [
+          "Önce Aküyü Bağla: <code>12V Akü (+) → 5A Sigorta → PWM BAT+</code> ve <code>(-) → BAT-</code>. Kontrolcü 12V'u tanıdıktan sonra güneş panelini <code>PV+ / PV-</code>'ye bağla.",
+          "Buck Ayarı: <code>LOAD+ → AÇ/KAPA Anahtar → Buck IN+</code>, <code>LOAD- → IN-</code>. <strong>ESP takılı değilken</strong> çıkışı multimetre ile tam <code>5.00V</code> yap, <code>470µF 16V</code> kondansatörü 5V-GND arasına ekle.",
+          "ESP-32S & LoRa: <code>Buck 5V+ → ESP 5V (VIN)</code>, <code>GND → GND</code>. LoRa'yı kesinlikle <strong><code>3V3</code></strong>'ten besle; SPI pinlerini (<code>P14→NRST, P5→NSS, P18→SCK, P23→MOSI, P19→MISO, P32→BIND, P33→DIO1</code>) bağla."
+        ],
+        warnings: [
+          "<strong>Buck'ı 5.0V Ayarlamadan Takma:</strong> Fabrika çıkışı 12V olabilir; ölçmeden ESP'ye verirsen kart anında yanar!",
+          "<strong>Önce Akü, Sonra Panel:</strong> Solar kontrolcüye akü bağlı değilken güneş paneli bağlama, kontrolcü bozulabilir.",
+          "<strong>LoRa Sadece 3.3V:</strong> <code>5V</code> hattını asla <code>LTR28RSH8 / NTR08RSH8</code> <code>VCC</code> pinine değdirme!",
+          "<strong>PC'ye USB Takarken:</strong> Micro-USB bağlamadan önce <code>AÇ/KAPA</code> anahtarını kapat."
+        ]
+      },
+      {
+        file: "schematics/tam_sistem_master_sema.png",
+        article: "rehberler/11-tam-sistem-master.html",
+        title: "11. Tam Sistem Master Şeması (Hepsi Bir Arada Çatı / Saha İstasyonu)",
+        cat: "power",
+        diff: "🟠 İleri • 35 dk",
+        badges: [["Master Şema", "b-pwr"], ["Solar + nRF52840 + Sensör", "b-nrf"]],
+        desc: "Güneş paneli, koruma diyotları, pil şarjı, Pro Micro nRF52840, 868 MHz NTR08RSH8 ve çevre birimlerinin tek çizimde tam sistem şeması.",
+        steps: [
+          "Önce güç katını (Güneş Paneli → <code>1N5819</code> → Şarj → Pil) kurup voltajları multimetre ile ölç.",
+          "Ardından nRF52840 + LoRa RF bağlantısını yapıp USB'den çalıştığını doğrula.",
+          "Son olarak harici sensör/reset katını tek ortak <code>GND</code> barasına birleştir."
+        ],
+        warnings: [
+          "<code>D1 (1N5819)</code> diyotunu ters takarsan güneş panelinden hiç şarj akımı geçmez (çizgili taraf şarj devresine bakmalı!).",
+          "Hepsini tek seferde bağlayıp enerji verme; her alt bloğu ayrı ayrı test ederek ilerle.",
+          "Dış mekan kutusunda SMA konnektör çevresini silikon/conta ile mutlaka su geçirmez yap."
+        ]
+      },
+      {
+        file: "schematics/solar_rolesiz_20dbm_sema.png",
+        article: "rehberler/12-solar-rolesiz-20dbm.html",
+        title: "12. Rölesiz Tam Güneş + 20 dBm Çatı Güç & Kilitlenme Koruması",
+        cat: "power",
+        diff: "🟠 İleri • 30 dk",
+        badges: [["Solar • 20 dBm", "b-pwr"], ["Rölesiz • Uzun Ömür", "b-nrf"]],
+        desc: "Çatı veya dağ rölesi için mekanik röle kaybı olmadan güneş enerjisiyle +20 dBm kararlı çalışan ve donma korumalı güç şeması.",
+        steps: [
+          "Güneş paneli <code>PV+</code> hattına seri <code>1N5819</code> Schottky diyot koy (gece pilin panele boşalmasını önler).",
+          "Yüksek akımlı +20 dBm yayın anları için besleme hattına tampon kondansatör grubunu ekle.",
+          "Kabloları mümkün olduğunca kısa ve kalın (en az 22 AWG) tutarak voltaj düşümünü azalt."
+        ],
+        warnings: [
+          "5V'tan yüksek (ör. 12V) güneş panelini doğrudan <code>TP4056</code>'ya bağlarsan çip yanar! 5V–6V panel veya araya 5V buck regülatör şart.",
+          "Kışın 0°C altında lityum-iyon 18650 şarj etmek pil ömrünü azaltır; çatı kutusunu izole et."
+        ]
+      },
+      {
+        file: "schematics/tp4056_ne555_rolesiz_sema.png",
+        article: "rehberler/13-tp4056-ne555-sabah-reset.html",
+        title: "13. TP4056 + NE555 Sabah Güneş Reset Devresi (~20 TL)",
+        cat: "power",
+        diff: "🟡 Orta • 25 dk",
+        badges: [["NE555 • Gece 0 mA", "b-pwr"], ["Otomatik Sabah Reset", "b-nrf"]],
+        desc: "Uzak çatı istasyonu kilitlenirse her sabah güneş doğduğunda otomatik kısa reset darbesi veren, gece pilden 0 mA çeken ekonomik devre.",
+        steps: [
+          "Devre beslemesini pilden değil doğrudan güneş panelinin <code>PV+</code> (<code>D1</code> öncesi) ucundan al — böylece gece 0 mA harcar.",
+          "<code>NE555</code> çıkış darbesini şemadaki transistör/bağlantı üzerinden Pro Micro <code>RST</code> pinine bağla.",
+          "Masaüstünde güneş paneli yerine 5V adaptörü anlık değdirerek kartın 1 kez reset attığını test et."
+        ],
+        warnings: [
+          "<code>NE555</code> çıkışını doğrudan Pro Micro <code>RST</code> pinine 5V olarak verme — <code>RST</code> pini sadece anlık <code>GND</code>'ye çekilmelidir!",
+          "Diyot <code>D1 (1N5819)</code> konmazsa pil voltajı <code>NE555</code>'i gece de besler ve sürekli enerji tüketir."
+        ]
+      }
+    ];
+
+    const grid = document.getElementById("cardsGrid");
+    const searchInput = document.getElementById("searchInput");
+    const tabs = document.querySelectorAll(".tab-btn");
+    let currentCat = "all";
+    let visibleList = [...SCHEMATICS];
+
+    function renderCards() {
+      const q = searchInput.value.trim().toLowerCase();
+      visibleList = SCHEMATICS.filter(item => {
+        const catOk = currentCat === "all" || item.cat === currentCat;
+        const text = (item.title + " " + item.desc + " " + item.steps.join(" ") + " " + item.warnings.join(" ") + " " + item.file).toLowerCase();
+        return catOk && (!q || text.includes(q));
+      });
+
+      if (!visibleList.length) {
+        grid.innerHTML = `<div class="empty-state">Aramanızla eşleşen şema bulunamadı. Farklı bir kelime deneyin.</div>`;
+        return;
+      }
+
+      grid.innerHTML = visibleList.map((item, idx) => `
+        <article class="card">
+          <div class="thumb-wrap" onclick="openLightbox(${idx})">
+            <img src="${item.file}" alt="${item.title}" loading="lazy" />
+            <span class="diff-pill">${item.diff}</span>
+            <span class="zoom-hint">🔍 Büyüt / İncele</span>
+          </div>
+          <div class="card-body">
+            <div class="badges">
+              ${item.badges.map(([txt, cls]) => `<span class="badge ${cls}">${txt}</span>`).join("")}
+            </div>
+            <h2>${item.title}</h2>
+            <p class="desc">${item.desc}</p>
+            <div>
+              <div class="sec-lbl">📌 Adım Adım Bağlantı</div>
+              <ul class="steps">
+                ${item.steps.map(s => `<li><span>${s}</span></li>`).join("")}
+              </ul>
+            </div>
+            <div class="warn-box">
+              <div class="warn-title">⚠️ Olası Hatalar ve Kritik Uyarılar</div>
+              <ul>
+                ${item.warnings.map(w => `<li><span>${w}</span></li>`).join("")}
+              </ul>
+            </div>
+            <div class="card-actions">
+              <a class="btn btn-primary" href="${item.article}">📖 Detaylı Makaleyi Oku</a>
+              <button class="btn btn-ghost" onclick="openLightbox(${idx})">🔎 Büyüt</button>
+              <a class="btn btn-ghost" href="${item.file}" target="_blank" rel="noopener">↗ PNG</a>
+            </div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    tabs.forEach(btn => {
+      btn.addEventListener("click", () => {
+        tabs.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentCat = btn.dataset.cat;
+        renderCards();
+      });
+    });
+    searchInput.addEventListener("input", renderCards);
+
+    // Interactive checklist with progress bar
+    const cbs = document.querySelectorAll(".chk-item input");
+    const chkBar = document.getElementById("chkBar");
+    const chkPct = document.getElementById("chkPct");
+    function updateChecklist() {
+      let done = 0;
+      cbs.forEach(cb => {
+        cb.closest(".chk-item").classList.toggle("done", cb.checked);
+        if (cb.checked) done++;
+      });
+      const pct = Math.round((done / cbs.length) * 100);
+      chkBar.style.width = pct + "%";
+      chkPct.textContent = pct === 100 ? "100% — Enerji Vermeye Hazır! ✅" : pct + "%";
+    }
+    cbs.forEach(cb => cb.addEventListener("change", updateChecklist));
+
+    // Lightbox with zoom & keyboard support
+    const lb = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lbImg");
+    const lbTitle = document.getElementById("lbTitle");
+    const lbCaption = document.getElementById("lbCaption");
+    const lbOpenRaw = document.getElementById("lbOpenRaw");
+    const lbZoomReset = document.getElementById("lbZoomReset");
+    const lbStage = document.getElementById("lbStage");
+    let lbIndex = 0;
+    let zoom = 1;
+
+    function applyZoom() {
+      lbImg.style.transform = `scale(${zoom})`;
+      lbZoomReset.textContent = `${Math.round(zoom * 100)}%`;
+    }
+    function showLightboxItem(idx) {
+      lbIndex = (idx + visibleList.length) % visibleList.length;
+      const item = visibleList[lbIndex];
+      zoom = 1; applyZoom();
+      lbImg.src = item.file;
+      lbImg.alt = item.title;
+      lbTitle.textContent = `${item.title} (${lbIndex + 1}/${visibleList.length})`;
+      lbCaption.innerHTML = "⚠️ " + item.warnings[0];
+      lbOpenRaw.href = item.file;
+    }
+    window.openLightbox = function(idx) {
+      showLightboxItem(idx);
+      lb.classList.add("open");
+      document.body.style.overflow = "hidden";
+    };
+    function closeLightbox() {
+      lb.classList.remove("open");
+      document.body.style.overflow = "";
+    }
+    document.getElementById("lbClose").onclick = closeLightbox;
+    document.getElementById("lbPrev").onclick = () => showLightboxItem(lbIndex - 1);
+    document.getElementById("lbNext").onclick = () => showLightboxItem(lbIndex + 1);
+    document.getElementById("lbZoomIn").onclick = () => { zoom = Math.min(3.5, zoom + 0.25); applyZoom(); };
+    document.getElementById("lbZoomOut").onclick = () => { zoom = Math.max(0.5, zoom - 0.25); applyZoom(); };
+    lbZoomReset.onclick = () => { zoom = 1; applyZoom(); };
+    lbStage.addEventListener("wheel", e => {
+      if (!lb.classList.contains("open")) return;
+      e.preventDefault();
+      zoom = Math.min(3.5, Math.max(0.5, zoom + (e.deltaY < 0 ? 0.15 : -0.15)));
+      applyZoom();
+    }, { passive: false });
+    lbStage.addEventListener("click", e => { if (e.target === lbStage) closeLightbox(); });
+    document.addEventListener("keydown", e => {
+      if (!lb.classList.contains("open")) return;
+      if (e.key === "Escape") closeLightbox();
+      if (e.key === "ArrowRight") showLightboxItem(lbIndex + 1);
+      if (e.key === "ArrowLeft") showLightboxItem(lbIndex - 1);
+      if (e.key === "+" || e.key === "=") { zoom = Math.min(3.5, zoom + 0.25); applyZoom(); }
+      if (e.key === "-") { zoom = Math.max(0.5, zoom - 0.25); applyZoom(); }
+    });
+
+    renderCards();
+  </script>
+</body>
+</html>

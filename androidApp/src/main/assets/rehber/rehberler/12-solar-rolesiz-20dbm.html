@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rehber #12: Rölesiz +20 dBm Güç Katı — Meshtastic Kurulum Kılavuzu</title>
+  <link rel="stylesheet" href="makale.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="back-link" href="../kurulum_semalari_kilavuzu.html">← Tüm Kurulum Şemaları (13 Rehber)</a>
+      <div class="top-actions">
+        <a class="btn" href="../schematics/solar_rolesiz_20dbm_sema.png" target="_blank" rel="noopener">🖼️ Tam Boy PNG</a>
+        <a class="btn" href="../schematics/solar_rolesiz_20dbm_sema.svg" target="_blank" rel="noopener">📐 SVG İndir</a>
+        <button class="btn btn-primary" onclick="window.print()">🖨️ PDF / Yazdır</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc">
+      <div class="toc-title">📑 İçindekiler</div>
+      <a href="#ozet">1. Genel Bakış</a>
+      <a href="#sema">2. Bağlantı Şeması</a>
+      <a href="#malzemeler">3. Malzeme Listesi</a>
+      <a href="#pinler">4. Bağlantı Tablosu</a>
+      <a href="#adimlar">5. Adım Adım Kurulum</a>
+      <a href="#ayarlar">6. Yazılım &amp; Ayarlar</a>
+      <a href="#uyarilar">7. Kritik Uyarılar</a>
+      <a href="#sss">8. Sorun Giderme</a>
+    </aside>
+
+    <main class="article">
+      <div class="badges">
+        <span class="badge b-map">Rehber #12 / 13</span>
+        <span class="badge b-pwr">Solar • +20 dBm</span><span class="badge b-nrf">Mekanik Rölesiz</span><span class="badge b-esp">Sıfır Brownout</span>
+      </div>
+
+      <h1>Rölesiz Tam Güneş + 20 dBm Çatı Güç & Kilitlenme Koruması Rehberi</h1>
+      <p class="lead">Mekanik rölelerin yüksek bobin akımı (30–70 mA) ve kontak oksitlenmesi olmadan, +20 dBm yüksek yayın gücünde sıfır voltaj çökmesiyle çalışan yarı-iletken güneş güç katı rehberi.</p>
+
+      <div class="meta-grid">
+        
+        <div class="meta-box">
+          <div class="meta-lbl">Zorluk</div>
+          <div class="meta-val">🟠 İleri</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Kurulum Süresi</div>
+          <div class="meta-val">30 Dakika</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Kayıp Akım</div>
+          <div class="meta-val">Mekanik Röleye Göre -50 mA Tasarruf</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">TX Kararlılığı</div>
+          <div class="meta-val">+20 dBm Ani Akım Tamponlu</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Ömür</div>
+          <div class="meta-val">Hareketli Parça Yok (Uzun Ömür)</div>
+        </div>
+      </div>
+
+      <h2 id="ozet">1. Genel Bakış &amp; Kimler İçin Uygun?</h2>
+      <p>Çatı rölelerinde yapılan en yaygın hatalardan biri güç anahtarlaması veya reset için mekanik röle kullanmaktır. Mekanik röleler hem sürekli 30–70 mA bobin akımı çekerek güneş pilini tüketir hem de dış ortam neminde kontakları yapışabilir. Bu şema, <strong>tamamen yarı-iletken (rölesiz)</strong> koruma, düşük düşümlü Schottky diyot ve kondansatör tamponuyla <code>+20 dBm</code> yayın anlarında kartın reset atmasını (brownout) kesin olarak önler.</p>
+
+      <h2 id="sema">2. Yüksek Çözünürlüklü Bağlantı Şeması</h2>
+      <div class="schema-card">
+        <div class="schema-img-wrap" title="Büyütmek için tıklayın">
+          <img src="../schematics/solar_rolesiz_20dbm_sema.png" alt="Rölesiz Tam Güneş + 20 dBm Çatı Güç & Kilitlenme Koruması Rehberi" />
+        </div>
+        <div class="schema-caption">
+          <span>🔍 Tam ekran yakınlaştırmak için şemanın üzerine tıklayın.</span>
+          <a class="btn" href="../schematics/solar_rolesiz_20dbm_sema.png" target="_blank" rel="noopener">↗ Yeni Sekmede Aç</a>
+        </div>
+      </div>
+
+      <h2 id="malzemeler">3. Malzeme Listesi (İnteraktif Kontrol)</h2>
+      <div class="bom-progress">
+        <span id="bomPct">0/5 hazır (0%)</span>
+        <div class="bom-bar-wrap"><div class="bom-bar" id="bomBar"></div></div>
+      </div>
+      <ul class="bom-list">
+        
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× 5.5V–6V Güneş Paneli</strong> (veya 12V panel + 5V Buck)</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× 1N5819 / 1N5822 Schottky Diyot</strong></span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× Korumalı Şarj Devresi</strong> (TP4056 / CN3791)</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>Tampon Kondansatör Grubu:</strong> <code>470 µF – 1000 µF</code> elektrolitik + <code>100 nF</code> seramik (yüksek frekans filtresi)</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>Kalın Güç Kablosu:</strong> En az 22 AWG (ince breadboard jumper'ı kullanmayın!)</span>
+          </label>
+        </li>
+      </ul>
+
+      <h2 id="pinler">4. Renk Kodlu Pin-Pin Bağlantı Tablosu</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Bileşen</th><th>Bağlantı Yeri</th><th>Değer</th><th>Ne İşe Yarar?</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+        <td><span class="wire-dot" style="background:#f59e0b"></span><strong>Schottky Diyot</strong></td>
+        <td><code>PV+ ile Şarj IN+ Arası</code></td>
+        <td><code>1N5819 / 1N5822</code></td>
+        <td>Gece ters akımı 0'a indirir (0.2V düşük kayıp)</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#0284c7"></span><strong>Büyük Kondansatör</strong></td>
+        <td><code>Besleme (+) ile GND Arası</code></td>
+        <td><code>470 µF – 1000 µF</code></td>
+        <td>+20 dBm 120 mA TX anında voltajı sabit tutar</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#22c55e"></span><strong>Seramik Kondansatör</strong></td>
+        <td><code>LoRa VCC ile GND Yakını</code></td>
+        <td><code>100 nF (104)</code></td>
+        <td>RF gürültüsünü ve ani voltaj çökmesini süzer</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#ef4444"></span><strong>Güç Kablosu</strong></td>
+        <td><code>Pil → Kart → LoRa</code></td>
+        <td><code>22 AWG Kısa</code></td>
+        <td>Kablo direnci kaynaklı voltaj düşümünü yok eder</td>
+      </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="adimlar">5. Adım Adım Güvenli Montaj Rehberi</h2>
+      <ol class="steps-list">
+        
+        <li>
+          <span class="step-title">İnce Jumper'ları Güç Hattından Çıkar</span>
+          <span>+20 dBm yayın anında ucuz ince jumper kablolar 0.3V–0.5V voltaj düşümüne yol açar. Pil, şarj kartı ve işlemci arasındaki (+) ve (−) hatları <strong>kısa 22 AWG</strong> kabloyla çekin.</span>
+        </li>
+        <li>
+          <span class="step-title">Schottky Diyotu Ekle</span>
+          <span><code>1N4007</code> gibi 0.7V düşüren standart diyot yerine <strong><code>1N5819/1N5822</code> Schottky</strong> (0.2V düşüm) kullanın.</span>
+        </li>
+        <li>
+          <span class="step-title">Kondansatör Tamponunu En Yakına Lehimle</span>
+          <span><code>470 µF</code> elektrolitik ve <code>100 nF</code> seramik kondansatörü mümkün olduğunca işlemci ve LoRa besleme pinlerine yakın yerleştirin.</span>
+        </li>
+        <li>
+          <span class="step-title">+20 dBm Stres Testi Yap</span>
+          <span>Cihazı <code>20 dBm</code>'e alıp arka arkaya 5 kez RF mesaj/konum yayını yapın; seri logda brownout veya yeniden başlama olmadığını doğrulayın.</span>
+        </li>
+      </ol>
+
+      <h2 id="ayarlar">6. +20 dBm Kararlılık Test Komutu</h2>
+      <div class="code-block">
+        <button class="copy-btn">📋 Kopyala</button>
+        <pre># TX gücünü 20 dBm yapıp art arda RF test mesajı gönderin:
+meshtastic --port COMx --set lora.tx_power 20
+meshtastic --port COMx --sendtext "20dBm Guc Testi #1"
+# Cihaz reset atmadan ACK alıyorsa güç katınız kaya gibidir!</pre>
+      </div>
+
+      <h2 id="uyarilar">7. Kritik Uyarılar ve Olası Hatalar</h2>
+      <div class="callout callout-danger">
+        <div class="callout-title">⚠️ Enerji Vermeden Önce Mutlaka Okuyun</div>
+        <ul>
+          <li><strong>12V Paneli Direkt TP4056'ya Verme:</strong> 6.5V üzeri panel kullanıyorsanız araya mutlaka 5V Buck regülatör koyun.</li><li><strong>0°C Altı Li-Ion Şarj:</strong> Kışın donan çatılarda kutuyu köpük/strafor ile izole edin veya LiFePO4 pile geçin.</li>
+        </ul>
+      </div>
+
+      <h2 id="sss">8. Sık Sorulan Sorular &amp; Sorun Giderme</h2>
+      
+      <details class="faq" open>
+        <summary>❓ Neden 470 µF yanına 100 nF seramik de koyuyoruz?</summary>
+        <p>Büyük elektrolitik kondansatör yavaş akım darbelerini (milisaniye), küçük 100 nF seramik kondansatör ise hızlı dijital/RF gürültülerini (nanosaniye) süzer; ikisi birlikte mükemmel çalışır.</p>
+      </details>
+
+      <nav class="art-nav">
+        <a class="nav-card prev" href="11-tam-sistem-master.html">
+          <div class="nav-dir">◀ Önceki Rehber</div>
+          <div class="nav-title">#11 Tam Sistem Master Şeması</div>
+        </a>
+        <a class="nav-card next" href="13-tp4056-ne555-sabah-reset.html">
+          <div class="nav-dir">Sonraki Rehber ▶</div>
+          <div class="nav-title">#13 NE555 Sabah Güneş Reset</div>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <footer>
+    Meshtastic Türkiye / İzmir BGZ Kurulum Bilgi Bankası • Rehber #12 • Yazdırmak veya PDF almak için <code>Ctrl + P</code> kullanabilirsiniz.
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <div class="lb-bar">
+      <strong>Rölesiz Tam Güneş + 20 dBm Çatı Güç & Kilitlenme Koruması Rehberi</strong>
+      <div class="lb-controls">
+        <button class="lb-btn" id="lbZoomOut">−</button>
+        <button class="lb-btn" id="lbZoomReset">100%</button>
+        <button class="lb-btn" id="lbZoomIn">+</button>
+        <button class="lb-btn" id="lbClose">✕ Kapat</button>
+      </div>
+    </div>
+    <div class="lb-stage">
+      <img id="lbImg" src="" alt="Rölesiz Tam Güneş + 20 dBm Çatı Güç & Kilitlenme Koruması Rehberi" />
+    </div>
+  </div>
+
+  <script src="makale.js"></script>
+</body>
+</html>

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rehber #11: Tam Sistem Master Şeması — Meshtastic Kurulum Kılavuzu</title>
+  <link rel="stylesheet" href="makale.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="back-link" href="../kurulum_semalari_kilavuzu.html">← Tüm Kurulum Şemaları (13 Rehber)</a>
+      <div class="top-actions">
+        <a class="btn" href="../schematics/tam_sistem_master_sema.png" target="_blank" rel="noopener">🖼️ Tam Boy PNG</a>
+        <a class="btn" href="../schematics/tam_sistem_master_sema.svg" target="_blank" rel="noopener">📐 SVG İndir</a>
+        <button class="btn btn-primary" onclick="window.print()">🖨️ PDF / Yazdır</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc">
+      <div class="toc-title">📑 İçindekiler</div>
+      <a href="#ozet">1. Genel Bakış</a>
+      <a href="#sema">2. Bağlantı Şeması</a>
+      <a href="#malzemeler">3. Malzeme Listesi</a>
+      <a href="#pinler">4. Bağlantı Tablosu</a>
+      <a href="#adimlar">5. Adım Adım Kurulum</a>
+      <a href="#ayarlar">6. Yazılım &amp; Ayarlar</a>
+      <a href="#uyarilar">7. Kritik Uyarılar</a>
+      <a href="#sss">8. Sorun Giderme</a>
+    </aside>
+
+    <main class="article">
+      <div class="badges">
+        <span class="badge b-map">Rehber #11 / 13</span>
+        <span class="badge b-pwr">Master Referans</span><span class="badge b-nrf">Solar + nRF + Sensör + Reset</span><span class="badge b-esp">Modüler Mimari</span>
+      </div>
+
+      <h1>Tam Sistem Master Şeması (Hepsi Bir Arada Çatı / Saha İstasyonu)</h1>
+      <p class="lead">Güneş paneli, koruma diyotları, pil şarjı, pil ölçümü, sabah reset devresi, Pro Micro nRF52840 ve 868 MHz NTR08RSH8 katlarının tamamını tek büyük mühendislik çiziminde birleştiren referans şema.</p>
+
+      <div class="meta-grid">
+        
+        <div class="meta-box">
+          <div class="meta-lbl">Zorluk</div>
+          <div class="meta-val">🟠 İleri</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Kurulum Süresi</div>
+          <div class="meta-val">35–45 Dakika</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Kapsam</div>
+          <div class="meta-val">Tüm Alt Bloklar Tek Çizimde</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Hedef</div>
+          <div class="meta-val">Kapsamlı Çatı / Saha İstasyonu</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Yöntem</div>
+          <div class="meta-val">Blok Blok Test Ederek Montaj</div>
+        </div>
+      </div>
+
+      <h2 id="ozet">1. Genel Bakış &amp; Kimler İçin Uygun?</h2>
+      <p>Bu şema, ayrı ayrı kurduğumuz <strong>Güç/Solar</strong>, <strong>Pil Ölçümü</strong>, <strong>Otomatik Reset</strong> ve <strong>nRF52840 + LoRa RF</strong> bloklarının birbirine nasıl entegre edildiğini tek bakışta görmek için hazırlanmış ana referans (Master) çizimidir. Karmaşık görünse de 3 bağımsız katman halinde adım adım kurulduğunda son derece kolaydır.</p>
+
+      <h2 id="sema">2. Yüksek Çözünürlüklü Bağlantı Şeması</h2>
+      <div class="schema-card">
+        <div class="schema-img-wrap" title="Büyütmek için tıklayın">
+          <img src="../schematics/tam_sistem_master_sema.png" alt="Tam Sistem Master Şeması (Hepsi Bir Arada Çatı / Saha İstasyonu)" />
+        </div>
+        <div class="schema-caption">
+          <span>🔍 Tam ekran yakınlaştırmak için şemanın üzerine tıklayın.</span>
+          <a class="btn" href="../schematics/tam_sistem_master_sema.png" target="_blank" rel="noopener">↗ Yeni Sekmede Aç</a>
+        </div>
+      </div>
+
+      <h2 id="malzemeler">3. Malzeme Listesi (İnteraktif Kontrol)</h2>
+      <div class="bom-progress">
+        <span id="bomPct">0/4 hazır (0%)</span>
+        <div class="bom-bar-wrap"><div class="bom-bar" id="bomBar"></div></div>
+      </div>
+      <ul class="bom-list">
+        
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>Katman 1 (Güç):</strong> 6V Güneş Paneli + <code>1N5819/1N5822</code> + <code>TP4056 / MPPT</code> + <code>18650</code> Pil Bankası</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>Katman 2 (İzleme & Koruma):</strong> <code>2× 100kΩ</code> Pil Bölücü + <code>470 µF</code> Kondansatör + Opsiyonel <code>NE555</code> Reset</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>Katman 3 (Radyo):</strong> <code>Pro Micro nRF52840</code> + <code>EGN NTR08RSH8</code> + <code>868 MHz</code> Anten</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>Ortak Altyapı:</strong> Delikli pertinaks/PCB, 22 AWG güç kablosu, IP65 kutu, multimetre</span>
+          </label>
+        </li>
+      </ul>
+
+      <h2 id="pinler">4. Renk Kodlu Pin-Pin Bağlantı Tablosu</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Katman</th><th>Alt Blok</th><th>Bağlantı Noktası</th><th>Doğrulama Testi</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+        <td><span class="wire-dot" style="background:#f59e0b"></span><strong>Katman 1</strong></td>
+        <td><code>Solar + Diyot + Şarj + Pil</code></td>
+        <td><code>OUT+ / OUT- (3.7V – 4.2V)</code></td>
+        <td>Multimetre ile 4.20V max doğrula</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#0284c7"></span><strong>Katman 2</strong></td>
+        <td><code>2× 100kΩ Bölücü + 470µF</code></td>
+        <td><code>Pin 031 (Vbat/2) + RAW/B+</code></td>
+        <td>Pin 031'de pilin tam yarısını ölç</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#22c55e"></span><strong>Katman 3</strong></td>
+        <td><code>Pro Micro ↔ NTR08RSH8</code></td>
+        <td><code>3.3V, GND + 7 SPI/Kontrol</code></td>
+        <td>USB'den Meshtastic RF test mesajı at</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#a855f7"></span><strong>Katman 4</strong></td>
+        <td><code>NE555 Sabah Reset (Ops.)</code></td>
+        <td><code>PV+ (D1 öncesi) → Pro Micro RST</code></td>
+        <td>5V anlık değdirerek 1 reset doğrula</td>
+      </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="adimlar">5. Adım Adım Güvenli Montaj Rehberi</h2>
+      <ol class="steps-list">
+        
+        <li>
+          <span class="step-title">Önce Sadece Katman 1'i (Güç) Kur ve Ölç</span>
+          <span>Güneş paneli, <code>1N5819</code>, şarj devresi ve pili birleştirip multimetre ile çıkış voltajlarını doğrula. İşlemciyi henüz bağlama.</span>
+        </li>
+        <li>
+          <span class="step-title">Katman 3'ü (nRF + LoRa) Ayrı Test Et</span>
+          <span>Pro Micro ve NTR08RSH8'i USB'den test edip <code>EU_868 / MEDIUM_FAST / TA_Mesh</code> üzerinden başka bir düğümle haberleştiğini gör.</span>
+        </li>
+        <li>
+          <span class="step-title">Ortak GND Barasında Birleştir</span>
+          <span>Tüm alt blokların eksi (<code>GND</code>) hatlarını tek bir ortak noktada (star ground) birleştirip pil ölçümü ve opsiyonel reset katını ekle.</span>
+        </li>
+        <li>
+          <span class="step-title">48 Saat Kutu İçi Kararlılık Testi</span>
+          <span>Sistemi dış mekan kutusuna alıp balkonda/pencere önünde 2 gün kesintisiz izleyerek pil şarj/deşarj grafiğini doğrula.</span>
+        </li>
+      </ol>
+
+      <h2 id="ayarlar">6. Master İstasyon Kontrol Listesi</h2>
+      <div class="code-block">
+        <button class="copy-btn">📋 Kopyala</button>
+        <pre>1. Güç Katı    : Diyot yönü (çizgi şarja), OUT+ 3.7–4.2V, ters kutup yok
+2. Radyo Katı  : 868 MHz anten sıkı, 3.3V besleme, RF ACK alındı
+3. Telemetri   : ADC Multiplier Override = 2.02 (pil yüzdesi doğru)
+4. Dış Mekan   : IP65 conta, alttan kablo girişi, silikon sızdırmazlık</pre>
+      </div>
+
+      <h2 id="uyarilar">7. Kritik Uyarılar ve Olası Hatalar</h2>
+      <div class="callout callout-danger">
+        <div class="callout-title">⚠️ Enerji Vermeden Önce Mutlaka Okuyun</div>
+        <ul>
+          <li><strong>Hepsini Tek Seferde Enerjilendirme:</strong> Tüm blokları aynı anda bağlayıp güç verirseniz olası bir hatanın hangi bloktan kaynaklandığını bulmak zorlaşır; katman katman test edin.</li><li><strong>Diyot Yönü:</strong> <code>D1</code> diyotu ters takılırsa güneş panelinden hiç şarj geçmez.</li>
+        </ul>
+      </div>
+
+      <h2 id="sss">8. Sık Sorulan Sorular &amp; Sorun Giderme</h2>
+      
+      <details class="faq" open>
+        <summary>❓ Bu Master şemadaki her parçayı takmak zorunda mıyım?</summary>
+        <p>Hayır! Örneğin ev balkonunda <code>NE555</code> reset katını atlayıp Rehber #8'deki sade balkon kurulumunu yapabilirsiniz.</p>
+      </details>
+
+      <nav class="art-nav">
+        <a class="nav-card prev" href="10-esp32s-solar-tam.html">
+          <div class="nav-dir">◀ Önceki Rehber</div>
+          <div class="nav-title">#10 ESP-32S 12V Solar İstasyon</div>
+        </a>
+        <a class="nav-card next" href="12-solar-rolesiz-20dbm.html">
+          <div class="nav-dir">Sonraki Rehber ▶</div>
+          <div class="nav-title">#12 Rölesiz +20 dBm Güç Katı</div>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <footer>
+    Meshtastic Türkiye / İzmir BGZ Kurulum Bilgi Bankası • Rehber #11 • Yazdırmak veya PDF almak için <code>Ctrl + P</code> kullanabilirsiniz.
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <div class="lb-bar">
+      <strong>Tam Sistem Master Şeması (Hepsi Bir Arada Çatı / Saha İstasyonu)</strong>
+      <div class="lb-controls">
+        <button class="lb-btn" id="lbZoomOut">−</button>
+        <button class="lb-btn" id="lbZoomReset">100%</button>
+        <button class="lb-btn" id="lbZoomIn">+</button>
+        <button class="lb-btn" id="lbClose">✕ Kapat</button>
+      </div>
+    </div>
+    <div class="lb-stage">
+      <img id="lbImg" src="" alt="Tam Sistem Master Şeması (Hepsi Bir Arada Çatı / Saha İstasyonu)" />
+    </div>
+  </div>
+
+  <script src="makale.js"></script>
+</body>
+</html>

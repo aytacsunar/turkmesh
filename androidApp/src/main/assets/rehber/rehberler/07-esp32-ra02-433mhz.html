@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rehber #7: ESP32 ↔ Ra-02 (433 MHz) — Meshtastic Kurulum Kılavuzu</title>
+  <link rel="stylesheet" href="makale.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="back-link" href="../kurulum_semalari_kilavuzu.html">← Tüm Kurulum Şemaları (13 Rehber)</a>
+      <div class="top-actions">
+        <a class="btn" href="../schematics/esp32_ra02_baglanti.png" target="_blank" rel="noopener">🖼️ Tam Boy PNG</a>
+        <a class="btn" href="../schematics/esp32_ra02_baglanti.svg" target="_blank" rel="noopener">📐 SVG İndir</a>
+        <button class="btn btn-primary" onclick="window.print()">🖨️ PDF / Yazdır</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc">
+      <div class="toc-title">📑 İçindekiler</div>
+      <a href="#ozet">1. Genel Bakış</a>
+      <a href="#sema">2. Bağlantı Şeması</a>
+      <a href="#malzemeler">3. Malzeme Listesi</a>
+      <a href="#pinler">4. Bağlantı Tablosu</a>
+      <a href="#adimlar">5. Adım Adım Kurulum</a>
+      <a href="#ayarlar">6. Yazılım &amp; Ayarlar</a>
+      <a href="#uyarilar">7. Kritik Uyarılar</a>
+      <a href="#sss">8. Sorun Giderme</a>
+    </aside>
+
+    <main class="article">
+      <div class="badges">
+        <span class="badge b-map">Rehber #7 / 13</span>
+        <span class="badge b-map">EU_433 Bandı</span><span class="badge b-esp">SX1278 / Ra-02</span><span class="badge b-pwr">Ekonomik Modül</span>
+      </div>
+
+      <h1>ESP32 (38-Pin) ↔ AI-Thinker Ra-02 (SX1278 — 433 MHz) Kurulum Rehberi</h1>
+      <p class="lead">Uygun fiyatlı AI-Thinker Ra-02 (SX1278) modülü ile 433 MHz bandında çalışan özel yerel Meshtastic ağı kurulum rehberi.</p>
+
+      <div class="meta-grid">
+        
+        <div class="meta-box">
+          <div class="meta-lbl">Zorluk</div>
+          <div class="meta-val">🟢 Kolay</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Kurulum Süresi</div>
+          <div class="meta-val">10 Dakika</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Tahmini Maliyet</div>
+          <div class="meta-val">~850 – 1350 TL</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Frekans Bandı</div>
+          <div class="meta-val">EU_433 (433 MHz!)</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Çip</div>
+          <div class="meta-val">Semtech SX1278</div>
+        </div>
+      </div>
+
+      <h2 id="ozet">1. Genel Bakış &amp; Kimler İçin Uygun?</h2>
+      <p><strong>AI-Thinker Ra-02</strong>, Semtech <code>SX1278</code> çipini kullanan ekonomik ve yaygın bir <strong>433 MHz</strong> LoRa modülüdür. 433 MHz dalga boyu daha uzun olduğu için binalardan ve ağaçlık arazilerden iyi geçer; ancak <strong>868 MHz TA_Mesh / BGZ ağı ile havadan haberleşemez</strong>. Kendi özel 433 MHz aile/ekip ağınızı kurmak için idealdir.</p>
+
+      <h2 id="sema">2. Yüksek Çözünürlüklü Bağlantı Şeması</h2>
+      <div class="schema-card">
+        <div class="schema-img-wrap" title="Büyütmek için tıklayın">
+          <img src="../schematics/esp32_ra02_baglanti.png" alt="ESP32 (38-Pin) ↔ AI-Thinker Ra-02 (SX1278 — 433 MHz) Kurulum Rehberi" />
+        </div>
+        <div class="schema-caption">
+          <span>🔍 Tam ekran yakınlaştırmak için şemanın üzerine tıklayın.</span>
+          <a class="btn" href="../schematics/esp32_ra02_baglanti.png" target="_blank" rel="noopener">↗ Yeni Sekmede Aç</a>
+        </div>
+      </div>
+
+      <h2 id="malzemeler">3. Malzeme Listesi (İnteraktif Kontrol)</h2>
+      <div class="bom-progress">
+        <span id="bomPct">0/4 hazır (0%)</span>
+        <div class="bom-bar-wrap"><div class="bom-bar" id="bomBar"></div></div>
+      </div>
+      <ul class="bom-list">
+        
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× ESP32 DevKit (30 veya 38-Pin)</strong></span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× AI-Thinker Ra-02 (SX1278 — 433 MHz)</strong> + breakout adaptör kartı</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× 433 MHz Anten</strong> (IPEX veya yaylı 433 MHz anten — 868 MHz anten KULLANMA!)</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>8× Dişi-Dişi Jumper Kablo</strong></span>
+          </label>
+        </li>
+      </ul>
+
+      <h2 id="pinler">4. Renk Kodlu Pin-Pin Bağlantı Tablosu</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Renk</th><th>ESP32 Pini</th><th>Ra-02 (SX1278) Pini</th><th>Görev / Not</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+        <td><span class="wire-dot" style="background:#ef4444"></span><strong>Kırmızı</strong></td>
+        <td><code>3V3</code></td>
+        <td><code>3.3V</code></td>
+        <td>3.3V Besleme (5V YAKAR!)</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#0f172a"></span><strong>Siyah</strong></td>
+        <td><code>GND</code></td>
+        <td><code>GND</code></td>
+        <td>Ortak Toprak</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#22c55e"></span><strong>Yeşil</strong></td>
+        <td><code>GPIO 5</code></td>
+        <td><code>SCK</code></td>
+        <td>SPI Saat</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#a855f7"></span><strong>Mor</strong></td>
+        <td><code>GPIO 19</code></td>
+        <td><code>MISO</code></td>
+        <td>SPI Veri Girişi</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#3b82f6"></span><strong>Mavi</strong></td>
+        <td><code>GPIO 27</code></td>
+        <td><code>MOSI</code></td>
+        <td>SPI Veri Çıkışı</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#eab308"></span><strong>Sarı</strong></td>
+        <td><code>GPIO 18</code></td>
+        <td><code>NSS</code></td>
+        <td>SPI Çip Seçimi</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#f97316"></span><strong>Turuncu</strong></td>
+        <td><code>GPIO 23 (veya 14)</code></td>
+        <td><code>RST</code></td>
+        <td>LoRa Reset (şemaya uy)</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#78350f"></span><strong>Kahverengi</strong></td>
+        <td><code>GPIO 26</code></td>
+        <td><code>DIO0</code></td>
+        <td>SX1278 Paket Kesmesi (SX1262'deki DIO1 yerine)</td>
+      </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="adimlar">5. Adım Adım Güvenli Montaj Rehberi</h2>
+      <ol class="steps-list">
+        
+        <li>
+          <span class="step-title">433 MHz Anteni Tak</span>
+          <span>Ra-02 üzerindeki IPEX konnektöre mutlaka <strong>433 MHz</strong> uyumlu anteni takın.</span>
+        </li>
+        <li>
+          <span class="step-title">Pin Bağlantılarını Yap</span>
+          <span>SX1278'de <code>BUSY</code> pini yoktur; bunun yerine <code>DIO0</code> pini kullanılır. Şemadaki 8 kabloyu tek tek bağlayın.</span>
+        </li>
+        <li>
+          <span class="step-title">DIY v1 Yazılımını Yükle</span>
+          <span><code>flasher.meshtastic.org</code> üzerinden <strong>DIY v1</strong> (SX127x destekli) yazılımını yükleyin.</span>
+        </li>
+        <li>
+          <span class="step-title">Bölgeyi EU_433 Seç</span>
+          <span>Meshtastic uygulamasında bölgeyi <code>EU_868</code> değil, mutlaka <strong><code>EU_433</code></strong> seçin!</span>
+        </li>
+      </ol>
+
+      <h2 id="ayarlar">6. Ra-02 433 MHz Meshtastic Ayarları</h2>
+      <div class="code-block">
+        <button class="copy-btn">📋 Kopyala</button>
+        <pre>Bölge     : EU_433 (ZORUNLU!)
+Preset    : LONG_FAST veya MEDIUM_FAST
+TX Gücü   : 17 dBm (Ra-02 maks. +18 dBm)
+Not       : 868 MHz cihazlarla haberleşmez; en az 2 adet 433 MHz cihaz gerekir.</pre>
+      </div>
+
+      <h2 id="uyarilar">7. Kritik Uyarılar ve Olası Hatalar</h2>
+      <div class="callout callout-danger">
+        <div class="callout-title">⚠️ Enerji Vermeden Önce Mutlaka Okuyun</div>
+        <ul>
+          <li><strong>Frekans Uyumsuzluğu:</strong> 433 MHz Ra-02, 868 MHz <code>BGZ1/2/5/6</code> ve <code>TA_Mesh</code> ağına bağlanamaz (farklı radyo frekansı).</li><li><strong>Yanlış Anten Riski:</strong> 868 MHz anteni 433 MHz Ra-02'ye takarsanız SWR yükselir, menzil 100 metreye düşer ve modül ısınır.</li>
+        </ul>
+      </div>
+
+      <h2 id="sss">8. Sık Sorulan Sorular &amp; Sorun Giderme</h2>
+      
+      <details class="faq" open>
+        <summary>❓ Ra-02'yi 868 MHz'e yazılımla çevirebilir miyim?</summary>
+        <p>Hayır. SX1278 donanımsal olarak 410–525 MHz bandındadır; 868 MHz için SX1262 (NTR08RSH8 / LTR28RSH8 / Wio-SX1262) gerekir.</p>
+      </details>
+
+      <nav class="art-nav">
+        <a class="nav-card prev" href="06-esp32d-ntr08-diy-v1.html">
+          <div class="nav-dir">◀ Önceki Rehber</div>
+          <div class="nav-title">#6 ESP32-32D ↔ NTR08 (DIY v1)</div>
+        </a>
+        <a class="nav-card next" href="08-nrf-ekonomik-balkon-solar.html">
+          <div class="nav-dir">Sonraki Rehber ▶</div>
+          <div class="nav-title">#8 Ekonomik Balkon Solar (nRF)</div>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <footer>
+    Meshtastic Türkiye / İzmir BGZ Kurulum Bilgi Bankası • Rehber #7 • Yazdırmak veya PDF almak için <code>Ctrl + P</code> kullanabilirsiniz.
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <div class="lb-bar">
+      <strong>ESP32 (38-Pin) ↔ AI-Thinker Ra-02 (SX1278 — 433 MHz) Kurulum Rehberi</strong>
+      <div class="lb-controls">
+        <button class="lb-btn" id="lbZoomOut">−</button>
+        <button class="lb-btn" id="lbZoomReset">100%</button>
+        <button class="lb-btn" id="lbZoomIn">+</button>
+        <button class="lb-btn" id="lbClose">✕ Kapat</button>
+      </div>
+    </div>
+    <div class="lb-stage">
+      <img id="lbImg" src="" alt="ESP32 (38-Pin) ↔ AI-Thinker Ra-02 (SX1278 — 433 MHz) Kurulum Rehberi" />
+    </div>
+  </div>
+
+  <script src="makale.js"></script>
+</body>
+</html>

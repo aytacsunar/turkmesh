@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rehber #13: NE555 Sabah Güneş Reset — Meshtastic Kurulum Kılavuzu</title>
+  <link rel="stylesheet" href="makale.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="back-link" href="../kurulum_semalari_kilavuzu.html">← Tüm Kurulum Şemaları (13 Rehber)</a>
+      <div class="top-actions">
+        <a class="btn" href="../schematics/tp4056_ne555_rolesiz_sema.png" target="_blank" rel="noopener">🖼️ Tam Boy PNG</a>
+        <a class="btn" href="../schematics/tp4056_ne555_rolesiz_sema.svg" target="_blank" rel="noopener">📐 SVG İndir</a>
+        <button class="btn btn-primary" onclick="window.print()">🖨️ PDF / Yazdır</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc">
+      <div class="toc-title">📑 İçindekiler</div>
+      <a href="#ozet">1. Genel Bakış</a>
+      <a href="#sema">2. Bağlantı Şeması</a>
+      <a href="#malzemeler">3. Malzeme Listesi</a>
+      <a href="#pinler">4. Bağlantı Tablosu</a>
+      <a href="#adimlar">5. Adım Adım Kurulum</a>
+      <a href="#ayarlar">6. Yazılım &amp; Ayarlar</a>
+      <a href="#uyarilar">7. Kritik Uyarılar</a>
+      <a href="#sss">8. Sorun Giderme</a>
+    </aside>
+
+    <main class="article">
+      <div class="badges">
+        <span class="badge b-map">Rehber #13 / 13</span>
+        <span class="badge b-pwr">NE555 • Gece 0 mA</span><span class="badge b-nrf">Otomatik Sabah Reset</span><span class="badge b-esp">~20 TL Maliyet</span>
+      </div>
+
+      <h1>TP4056 + NE555 Sabah Güneş Reset (Watchdog) Devresi (~20 TL)</h1>
+      <p class="lead">Ulaşılması zor çatı veya dağ istasyonu nadiren de olsa donarsa, her sabah güneş doğduğunda otomatik olarak 1 kez kısa reset darbesi verip cihazı hayata döndüren ve gece pilden 0 mA harcayan akıllı devre.</p>
+
+      <div class="meta-grid">
+        
+        <div class="meta-box">
+          <div class="meta-lbl">Zorluk</div>
+          <div class="meta-val">🟡 Orta</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Kurulum Süresi</div>
+          <div class="meta-val">25 Dakika</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Tahmini Maliyet</div>
+          <div class="meta-val">~20 – 35 TL</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Gece Pil Tüketimi</div>
+          <div class="meta-val">0.00 mA (Sıfır!)</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Tetikleme</div>
+          <div class="meta-val">Her Sabah Gün Doğumunda 1 Kez</div>
+        </div>
+      </div>
+
+      <h2 id="ozet">1. Genel Bakış &amp; Kimler İçin Uygun?</h2>
+      <p>Uzak bir dağ veya çatı rölesinin en büyük kabusu yazılım kilitlenmesidir (freeze). Bu dahiyane ve çok ucuz (~20 TL) devre, beslemesini <strong>pilden değil doğrudan güneş panelinin <code>PV+</code> (<code>D1</code> diyotu öncesi) ucundan</strong> alır. Gece panel voltajı sıfır olduğu için devre tamamen kapanır ve pilden <strong>0 mA</strong> çeker. Sabah güneş doğup panel 5V'a çıktığında <code>NE555</code> tek seferlik (~0.5 sn) bir darbe üretir, küçük bir NPN transistör (<code>BC547 / 2N2222</code>) üzerinden Pro Micro'nun <code>RST</code> pinini anlık <code>GND</code>'ye çekip bırakır — cihaz taze bir şekilde uyanır!</p>
+
+      <h2 id="sema">2. Yüksek Çözünürlüklü Bağlantı Şeması</h2>
+      <div class="schema-card">
+        <div class="schema-img-wrap" title="Büyütmek için tıklayın">
+          <img src="../schematics/tp4056_ne555_rolesiz_sema.png" alt="TP4056 + NE555 Sabah Güneş Reset (Watchdog) Devresi (~20 TL)" />
+        </div>
+        <div class="schema-caption">
+          <span>🔍 Tam ekran yakınlaştırmak için şemanın üzerine tıklayın.</span>
+          <a class="btn" href="../schematics/tp4056_ne555_rolesiz_sema.png" target="_blank" rel="noopener">↗ Yeni Sekmede Aç</a>
+        </div>
+      </div>
+
+      <h2 id="malzemeler">3. Malzeme Listesi (İnteraktif Kontrol)</h2>
+      <div class="bom-progress">
+        <span id="bomPct">0/6 hazır (0%)</span>
+        <div class="bom-bar-wrap"><div class="bom-bar" id="bomBar"></div></div>
+      </div>
+      <ul class="bom-list">
+        
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× NE555 Zamanlayıcı Entegre</strong> (DIP-8 + 8 pin soket)</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× NPN Transistör</strong> (<code>BC547</code>, <code>2N2222</code> veya <code>2N3904</code>)</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× 10 µF – 47 µF Kondansatör</strong> (darbe süresi ayarı için)</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× 100 nF Seramik Kondansatör</strong> (pin 5 gürültü filtresi)</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>Dirençler:</strong> <code>2× 10 kΩ</code>, <code>1× 100 kΩ</code>, <code>1× 1 kΩ</code> (transistör baz direnci)</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× 1N5819 Diyot</strong> (pil voltajının panele ve NE555'e geri dönmemesi için ŞART!)</span>
+          </label>
+        </li>
+      </ul>
+
+      <h2 id="pinler">4. Renk Kodlu Pin-Pin Bağlantı Tablosu</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Bileşen / Pin</th><th>Bağlantı</th><th>Görev / Not</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+      <td><span class="wire-dot" style="background:#ef4444"></span><strong>NE555 Pin 8 (VCC) & Pin 4</strong></td>
+      <td><code>Güneş Paneli PV+ (D1 ÖNCESİ!)</code></td>
+      <td>Gece 0 mA için pilden DEĞİL panelden beslenir</td>
+    </tr>
+<tr>
+      <td><span class="wire-dot" style="background:#0f172a"></span><strong>NE555 Pin 1 (GND)</strong></td>
+      <td><code>Ortak GND</code></td>
+      <td>Ortak Toprak</td>
+    </tr>
+<tr>
+      <td><span class="wire-dot" style="background:#f59e0b"></span><strong>NE555 Pin 3 (OUT)</strong></td>
+      <td><code>1 kΩ → NPN Transistör Baz (B)</code></td>
+      <td>Sabah tek seferlik ~0.5 sn darbe çıkışı</td>
+    </tr>
+<tr>
+      <td><span class="wire-dot" style="background:#22c55e"></span><strong>NPN Kollektör (C)</strong></td>
+      <td><code>Pro Micro / ESP32 RST Pini</code></td>
+      <td>Reset pinini anlık GND'ye çeker (ASLA 5V vermez!)</td>
+    </tr>
+<tr>
+      <td><span class="wire-dot" style="background:#0f172a"></span><strong>NPN Emiter (E)</strong></td>
+      <td><code>Ortak GND</code></td>
+      <td>Toprak dönüşü</td>
+    </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="adimlar">5. Adım Adım Güvenli Montaj Rehberi</h2>
+      <ol class="steps-list">
+        
+        <li>
+          <span class="step-title">Beslemeyi D1 Diyotundan Önce Al</span>
+          <span><code>NE555</code>'in gücünü mutlaka <code>1N5819</code> diyotunun <strong>panel tarafından</strong> (<code>PV+</code>) alın. Böylece gece pil voltajı diyotu geçemez ve NE555 sıfır akım harcar.</span>
+        </li>
+        <li>
+          <span class="step-title">NPN Transistör Çıkış Katını Kur</span>
+          <span><code>NE555 Pin 3</code> çıkışını asla doğrudan işlemci <code>RST</code> pinine bağlamayın! Aradaki <code>1 kΩ + BC547/2N2222</code> transistörü, sadece darbe anında <code>RST</code> pinini güvenle <code>GND</code>'ye çeker.</span>
+        </li>
+        <li>
+          <span class="step-title">Masaüstünde 5V Adaptörle Test Et</span>
+          <span>Güneş paneli yerine 5V güç kaynağını <code>PV+</code> ucuna dokundurun. İşlemcinin LED'inin <strong>yalnızca 1 kez</strong> sönüp yeniden başladığını (ve 5V bağlı kaldıkça bir daha reset atmadığını) doğrulayın.</span>
+        </li>
+        <li>
+          <span class="step-title">Sisteme Entegre Et</span>
+          <span>Test başarılı olunca <code>RST</code> ve <code>GND</code> hatlarını ana istasyonunuza bağlayın.</span>
+        </li>
+      </ol>
+
+      <h2 id="ayarlar">6. Çalışma Mantığı Özeti</h2>
+      <div class="code-block">
+        <button class="copy-btn">📋 Kopyala</button>
+        <pre>Gece (00:00 – 06:00)  : PV+ = 0V  -> NE555 Kapalı (0.00 mA) -> Cihaz normal çalışır
+Gün Doğumu (~06:30)   : PV+ > 4.5V -> NE555 1 kez 0.5 sn tetikler -> RST anlık GND -> Temiz Başlangıç!
+Gündüz (06:31 – 19:00): PV+ = 5.5V -> NE555 beklemede -> Bir daha reset atmaz</pre>
+      </div>
+
+      <h2 id="uyarilar">7. Kritik Uyarılar ve Olası Hatalar</h2>
+      <div class="callout callout-danger">
+        <div class="callout-title">⚠️ Enerji Vermeden Önce Mutlaka Okuyun</div>
+        <ul>
+          <li><strong>RST Pinine Asla 5V Verme:</strong> Pro Micro ve ESP32'nin <code>RST / EN</code> pinleri 3.3V lojiktir ve sadece <code>GND</code>'ye çekilerek resetlenir. NE555'in 5V çıkışını doğrudan <code>RST</code>'ye verirseniz işlemci yanar — mutlaka transistör kullanın!</li><li><strong>1N5819 Diyotsuz Kurma:</strong> <code>D1</code> diyotu yoksa pil voltajı NE555'i gece de besler ve sabah güneş geçişini algılayamaz.</li>
+        </ul>
+      </div>
+
+      <h2 id="sss">8. Sık Sorulan Sorular &amp; Sorun Giderme</h2>
+      
+      <details class="faq" open>
+        <summary>❓ Her sabah reset atması Meshtastic ayarlarını siler mi?</summary>
+        <p>Hayır! Tüm ayarlar, kanallar ve düğüm veritabanı flash bellekte saklıdır; reset sadece işlemciyi tazeler (RAM'i temizler) ve olası kilitlenmeleri kesin olarak çözer.</p>
+      </details>
+      <details class="faq">
+        <summary>❓ Bulut geçip güneş tekrar çıkarsa gün içinde reset atar mı?</summary>
+        <p>Panel voltajı tamamen 0V'a düşmedikçe (gündüz bulutlu havada bile 3–5V kalır) tekrar tetiklemez; sadece gece karanlığından sabaha geçerken 1 kez çalışır.</p>
+      </details>
+
+      <nav class="art-nav">
+        <a class="nav-card prev" href="12-solar-rolesiz-20dbm.html">
+          <div class="nav-dir">◀ Önceki Rehber</div>
+          <div class="nav-title">#12 Rölesiz +20 dBm Güç Katı</div>
+        </a>
+        <a class="nav-card next" href="../kurulum_semalari_kilavuzu.html">
+          <div class="nav-dir">Ana Sayfaya Dön ▶</div>
+          <div class="nav-title">Tüm Kurulum Şemaları</div>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <footer>
+    Meshtastic Türkiye / İzmir BGZ Kurulum Bilgi Bankası • Rehber #13 • Yazdırmak veya PDF almak için <code>Ctrl + P</code> kullanabilirsiniz.
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <div class="lb-bar">
+      <strong>TP4056 + NE555 Sabah Güneş Reset (Watchdog) Devresi (~20 TL)</strong>
+      <div class="lb-controls">
+        <button class="lb-btn" id="lbZoomOut">−</button>
+        <button class="lb-btn" id="lbZoomReset">100%</button>
+        <button class="lb-btn" id="lbZoomIn">+</button>
+        <button class="lb-btn" id="lbClose">✕ Kapat</button>
+      </div>
+    </div>
+    <div class="lb-stage">
+      <img id="lbImg" src="" alt="TP4056 + NE555 Sabah Güneş Reset (Watchdog) Devresi (~20 TL)" />
+    </div>
+  </div>
+
+  <script src="makale.js"></script>
+</body>
+</html>

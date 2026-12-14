@@ -1,0 +1,528 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.core.service
+
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.coroutineScope
+import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Named
+import dev.zacsweers.metro.SingleIn
+import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.meshtastic.core.common.di.PROCESS_LIFECYCLE
+import org.meshtastic.core.common.state.RadioOperation
+import org.meshtastic.core.common.state.RadioOperationLock
+import org.meshtastic.core.common.util.handledLaunch
+import org.meshtastic.core.common.util.ignoreExceptionSuspend
+import org.meshtastic.core.common.util.safeCatching
+import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.DeviceType
+import org.meshtastic.core.model.InterfaceId
+import org.meshtastic.core.model.MeshActivity
+import org.meshtastic.core.model.util.anonymize
+import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.repository.RadioInterfaceService
+import org.meshtastic.core.repository.RadioLinks
+import org.meshtastic.core.repository.RadioPrefs
+import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.repository.RadioSessionHost
+import org.meshtastic.core.repository.ServiceStateWriter
+import org.meshtastic.core.repository.TransportDisconnectReason
+import org.meshtastic.proto.LockdownAuth
+import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.MqttClientProxyMessage
+import org.meshtastic.sdk.AdminSessionStatus
+import org.meshtastic.sdk.ConfigPhase
+import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.MeshtasticException
+import org.meshtastic.sdk.NodeId
+import org.meshtastic.sdk.PacedMessageHandle
+import org.meshtastic.sdk.RadioClient
+import kotlin.concurrent.Volatile
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * The admitted app session and the scope its work runs in. Cancelling the scope closes admission; joining it drains.
+ */
+private class OpenSession(val active: ActiveRadioSession, val scope: CoroutineScope)
+
+/**
+ * The selected radio's SDK client and the app sessions it carries.
+ *
+ * The SDK client owns connecting, backoff and reconnecting. This service builds one client per selected device through
+ * the platform's [RadioLinks], connects and disconnects it, asks it to retry at once when Bluetooth, the network or the
+ * selected USB device comes back, keeps it off the radio while a [RadioOperation] needs the port, and publishes its
+ * [ConnectionState] to [ServiceStateWriter]. [ConnectionState.Connected] shows only once the app holds the session's
+ * config and nodes.
+ */
+@Suppress("LongParameterList", "TooManyFunctions")
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class SharedRadioInterfaceService(
+    private val dispatchers: CoroutineDispatchers,
+    private val environment: LinkEnvironmentObserver,
+    @Named(PROCESS_LIFECYCLE) private val processLifecycle: Lifecycle,
+    private val radioPrefs: RadioPrefs,
+    private val links: RadioLinks,
+    private val analytics: PlatformAnalytics,
+    private val radioOperationLock: RadioOperationLock,
+    private val serviceStateWriter: ServiceStateWriter,
+) : RadioInterfaceService {
+
+    override val supportedDeviceTypes: List<DeviceType>
+        get() = links.supportedDeviceTypes
+
+    override val currentDeviceAddressFlow: StateFlow<String?>
+        field: MutableStateFlow<String?> = MutableStateFlow(radioPrefs.devAddr.value)
+
+    private val selectionLock = SynchronizedObject()
+
+    /** Set by the first [setDeviceAddress]; from then on this process owns the selection, not the prefs mirror. */
+    private var selectionPublished = false
+
+    private val sessionGenerationCounter = atomic(0L)
+    override val sessionGeneration: StateFlow<Long>
+        field: MutableStateFlow<Long> = MutableStateFlow(0L)
+
+    override val activeSession: StateFlow<RadioSessionContext?>
+        field: MutableStateFlow<RadioSessionContext?> = MutableStateFlow(null)
+
+    /**
+     * The session that owns lifecycle completion. [revokeSession] cancels its scope first (admission closes), joins the
+     * work already admitted, then clears this token.
+     */
+    @Volatile private var activeRadioSession: OpenSession? = null
+
+    private val activeLink = MutableStateFlow<ActiveLink?>(null)
+
+    /** Shown when no link is open: Disconnected, or Failed for a selected radio whose link could not open. */
+    private val idleState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
+
+    /** The generation whose handshake snapshot the app has installed. */
+    private val installedGeneration = MutableStateFlow<Long?>(null)
+
+    /**
+     * True while the user wants the selected radio connected: set by [connect] and by selecting a radio, cleared by
+     * [disconnect] and by deselecting. Guarded by [linkMutex].
+     */
+    @Volatile private var connectionRequested = false
+
+    /** A firmware update asked for the next Bluetooth link to refresh its GATT cache. */
+    private val gattRefreshPending = atomic(false)
+
+    private val linkMutex = Mutex()
+
+    override val meshActivity: Flow<MeshActivity>
+        field: MutableSharedFlow<MeshActivity> =
+        MutableSharedFlow(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    override val connectionError: Flow<String>
+        field: MutableSharedFlow<String> = MutableSharedFlow(extraBufferCapacity = 64)
+
+    // Text lookup suspends, so one consumer keeps the errors in the order their states arrived.
+    // Each reason travels with the address of the link that failed, which some messages name.
+    private val connectionErrorReasons = Channel<Pair<TransportDisconnectReason, String>>(Channel.UNLIMITED)
+
+    companion object {
+        /** How often [revokeSession] reports a session drain that has not completed. */
+        private val DRAIN_WAIT_LOG_INTERVAL = 15.seconds
+
+        /** The handshake stage a link failed at when the app could not install its snapshot. */
+        private const val SNAPSHOT_INSTALL_STAGE = "snapshot install"
+
+        private val APP_CONFIGURING = ConnectionState.Configuring(ConfigPhase.Stage2, 1f)
+    }
+
+    init {
+        publishConnectionState()
+
+        // Mirrors the saved selection so observers (MeshServiceOrchestrator switches the database) see it before any
+        // link opens. It stops at the first setDeviceAddress(): prefs commit asynchronously, so a later emission can
+        // carry an older selection than the one already published.
+        radioPrefs.devAddr
+            .onEach { addr ->
+                synchronized(selectionLock) { if (!selectionPublished) currentDeviceAddressFlow.value = addr }
+            }
+            .catch { Logger.e(it) { "radioPrefs.devAddr address-sync flow crashed" } }
+            .launchIn(processLifecycle.coroutineScope)
+        processLifecycle.coroutineScope.launch(dispatchers.default) {
+            for ((reason, address) in connectionErrorReasons) {
+                connectionError.emit(connectionErrorText(reason, address))
+            }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun publishConnectionState() {
+        combine(
+            activeLink.flatMapLatest { it?.link?.connection ?: idleState },
+            installedGeneration,
+            activeSession,
+        ) { sdk, installed, session ->
+            // The SDK's Connected is the app's only once the app holds this session's snapshot.
+            if (sdk is ConnectionState.Connected && (session == null || installed != session.generation)) {
+                APP_CONFIGURING
+            } else {
+                sdk
+            }
+        }
+            .distinctUntilChanged()
+            .onEach { serviceStateWriter.setConnectionState(it) }
+            .catch { Logger.e(it) { "Connection state publication failed" } }
+            .launchIn(processLifecycle.coroutineScope)
+    }
+
+    // ── Session admission ───────────────────────────────────────────────────
+
+    private fun openFor(session: RadioSessionContext): OpenSession? = activeRadioSession?.takeIf {
+        it.active.context == session && it.scope.isActive
+    }
+
+    override fun isSessionActive(session: RadioSessionContext): Boolean = openFor(session) != null
+
+    override fun sessionScope(session: RadioSessionContext): CoroutineScope? = openFor(session)?.scope
+
+    /** Admits a new session for [active], or null once [active] is no longer the selected radio's open link. */
+    private fun admitSession(active: ActiveLink): RadioSessionContext? {
+        if (activeLink.value !== active || active.closing) return null
+        check(activeRadioSession == null) { "Cannot admit a session while the previous one is still draining" }
+        val session = ActiveRadioSession(sessionGenerationCounter.incrementAndGet(), active.address)
+        // Derived from the link's scope, so the session's work is a child of the link and ends with it.
+        val scope = active.scope + (dispatchers.default + SupervisorJob(active.scope.coroutineContext.job))
+        activeRadioSession = OpenSession(session, scope)
+        activeSession.value = session.context
+        sessionGeneration.value = session.generation
+        Logger.i { "Admitted session ${session.generation} for ${active.address.anonymize}" }
+        return session.context
+    }
+
+    /**
+     * Closes admission for [open] by cancelling its scope, joins the operations already admitted, then publishes
+     * lifecycle completion. The retained session token prevents a replacement session from overlapping an admitted
+     * database commit.
+     */
+    private suspend fun revokeSession(open: OpenSession?) {
+        if (open == null) return
+        withContext(NonCancellable) {
+            val job = open.scope.coroutineContext.job
+            job.cancel()
+            // The drain must finish before a replacement session is admitted, so keep waiting, but never silently: a
+            // block stuck past the handler timeout means a handler ignored cancellation.
+            var waited = Duration.ZERO
+            while (withTimeoutOrNull(DRAIN_WAIT_LOG_INTERVAL) { job.join() } == null) {
+                waited += DRAIN_WAIT_LOG_INTERVAL
+                Logger.e {
+                    "Session teardown blocked $waited waiting for ${job.children.count()} admitted session " +
+                        "operation(s) to release (generation=${open.active.generation})"
+                }
+            }
+            if (activeRadioSession === open) {
+                activeRadioSession = null
+                activeSession.value = null
+            }
+        }
+    }
+
+    private fun sessionFor(context: RadioSessionContext): OpenSession? = activeRadioSession?.takeIf {
+        it.active.context == context
+    }
+
+    /** The host one link's pipeline admits its sessions through; it stops admitting once that link closes. */
+    private inner class LinkHost(private val active: ActiveLink) :
+        RadioSessionHost,
+        RadioInterfaceService by this@SharedRadioInterfaceService {
+        override fun openSession(): RadioSessionContext? = admitSession(active)
+
+        override suspend fun closeSession(session: RadioSessionContext) {
+            revokeSession(sessionFor(session))
+        }
+
+        override fun onSnapshotInstalled(session: RadioSessionContext) {
+            installedGeneration.value = session.generation
+        }
+
+        // The pipeline cannot close the link it runs on, so the close runs beside it.
+        override fun onSnapshotInstallFailed(session: RadioSessionContext) {
+            processLifecycle.coroutineScope.launch {
+                linkMutex.withLock {
+                    if (activeLink.value !== active) return@withLock
+                    ignoreExceptionSuspend { closeLinkLocked() }
+                    idleState.value =
+                        ConnectionState.Failed(MeshtasticException.HandshakeTimeout(SNAPSHOT_INSTALL_STAGE))
+                    connectionErrorReasons.trySend(
+                        TransportDisconnectReason.HandshakeRecoveryExhausted to active.address,
+                    )
+                }
+            }
+        }
+    }
+
+    // ── The selected radio's link ───────────────────────────────────────────
+
+    private fun onLinkState(active: ActiveLink, state: ConnectionState) {
+        if (state is ConnectionState.Connected) {
+            active.connected = true
+            active.shownReason = null
+        }
+        val reason = active.failureReason(state) ?: return
+        if (reason == active.shownReason) return
+        active.shownReason = reason
+        connectionErrorReasons.trySend(reason to active.address)
+    }
+
+    /** Opens the selected radio's link and starts its client. Must be called under [linkMutex]. */
+    private fun openLinkLocked() {
+        val address = getBondedDeviceAddress()
+        when {
+            activeLink.value != null -> Unit
+            radioOperationLock.suppressesTransport -> Logger.d { "No link while an operation holds the port" }
+            address == null -> Logger.d { "No valid address to connect to" }
+            else -> openLink(address)
+        }
+    }
+
+    private fun openLink(address: String) {
+        val scope = CoroutineScope(dispatchers.io + SupervisorJob())
+        val link = safeCatching {
+            links.open(address, scope)
+        }
+            .onFailure { Logger.w(it) { "Could not open a link for ${address.anonymize}" } }
+            .getOrNull()
+        if (link == null) {
+            scope.cancel()
+            idleState.value =
+                ConnectionState.Failed(MeshtasticException.Transport("No link could be opened for the selected radio"))
+            return
+        }
+        if (gattRefreshPending.value && link.refreshGattCacheOnNextConnect()) gattRefreshPending.value = false
+        val active = ActiveLink(address, link, scope)
+        activeLink.value = active
+        Logger.i { "Opened the link for ${address.anonymize}" }
+        active.pipeline = scope.handledLaunch { link.run(LinkHost(active)) }
+        link.connection
+            .onEach { onLinkState(active, it) }
+            .catch { Logger.e(it) { "Link state handling failed for ${address.anonymize}" } }
+            .launchIn(scope)
+        active.connect = scope.launch {
+            // With auto-reconnect on, connect() returns at the first Connected and throws only on Failed, which
+            // the state already shows.
+            safeCatching { link.connect() }.onFailure { Logger.w { "Connect ended: ${it::class.simpleName}" } }
+        }
+    }
+
+    /** Drains the open link's session, disconnects its client and releases it. Must be called under [linkMutex]. */
+    private suspend fun closeLinkLocked() = withContext(NonCancellable) {
+        val active = activeLink.value
+        if (active == null) {
+            // A link that never opened, or one closed after its install failed, left Failed with nothing to close.
+            idleState.value = ConnectionState.Disconnected
+            return@withContext
+        }
+        active.closing = true
+        revokeSession(activeRadioSession)
+        try {
+            active.link.disconnect()
+        } finally {
+            // The session collector's inline handlers stop here, before a caller switches the database.
+            active.pipeline?.cancelAndJoin()
+            idleState.value = ConnectionState.Disconnected
+            activeLink.value = null
+            ignoreExceptionSuspend { active.link.close() }
+            active.scope.cancel("link closed")
+            Logger.i { "Closed the link for ${active.address.anonymize}" }
+        }
+    }
+
+    private fun retryNow() {
+        activeLink.value?.link?.retryNow()
+    }
+
+    private fun initStateListeners() {
+        environment.start(currentDeviceAddressFlow, ::retryNow) { suppressed ->
+            linkMutex.withLock {
+                if (suppressed) {
+                    ignoreExceptionSuspend { closeLinkLocked() }
+                } else if (connectionRequested) {
+                    openLinkLocked()
+                }
+            }
+        }
+    }
+
+    override fun connect() {
+        processLifecycle.coroutineScope.launch {
+            linkMutex.withLock {
+                connectionRequested = true
+                val active = activeLink.value
+                val state = active?.link?.connection?.value
+                val stopped =
+                    state is ConnectionState.Failed ||
+                        (state is ConnectionState.Disconnected && active.connect?.isCompleted == true)
+                when {
+                    active == null -> openLinkLocked()
+
+                    // A client that failed or stopped gets replaced: its session stream ended with it.
+                    stopped -> {
+                        ignoreExceptionSuspend { closeLinkLocked() }
+                        openLinkLocked()
+                    }
+
+                    else -> active.link.retryNow()
+                }
+            }
+        }
+        initStateListeners()
+    }
+
+    override suspend fun disconnect() {
+        linkMutex.withLock {
+            connectionRequested = false
+            gattRefreshPending.value = false
+            ignoreExceptionSuspend { closeLinkLocked() }
+        }
+    }
+
+    override fun requestGattCacheInvalidationOnNextConnect() {
+        val applied = activeLink.value?.link?.refreshGattCacheOnNextConnect() == true
+        gattRefreshPending.value = !applied
+        Logger.d { "GATT cache refresh requested for the next Bluetooth connect" }
+    }
+
+    override val mockTransportEnabled: StateFlow<Boolean>
+        get() = links.mockTransportEnabled
+
+    override val isReplayTransportAvailable: Boolean
+        get() = links.isReplayTransportAvailable
+
+    override fun toInterfaceAddress(interfaceId: InterfaceId, rest: String): String =
+        links.toInterfaceAddress(interfaceId, rest)
+
+    override fun getDeviceAddress(): String? = currentDeviceAddressFlow.value
+
+    private fun getBondedDeviceAddress(): String? = getDeviceAddress()?.takeIf(links::isAddressValid)
+
+    override fun setDeviceAddress(deviceAddr: String?): Boolean {
+        val sanitized = if (deviceAddr == "n" || deviceAddr.isNullOrBlank()) null else deviceAddr
+
+        val active = activeLink.value
+        if (
+            active != null && active.address == sanitized && active.link.connection.value is ConnectionState.Connected
+        ) {
+            Logger.w { "Ignoring setBondedDevice ${active.address.anonymize}, already using that device" }
+            return false
+        }
+
+        val previousAddress = getBondedDeviceAddress()
+        analytics.track("mesh_bond")
+        Logger.d { "Setting bonded device to ${sanitized?.anonymize}" }
+        radioPrefs.setDevAddr(sanitized)
+        synchronized(selectionLock) {
+            selectionPublished = true
+            currentDeviceAddressFlow.value = sanitized
+        }
+
+        processLifecycle.coroutineScope.launch {
+            linkMutex.withLock {
+                // A real address arms the connection, so environment observers cannot race the switch into a down
+                // state; a deselect clears it, so nothing can bring back a radio the user put away.
+                connectionRequested = sanitized != null
+                if (sanitized != null && previousAddress != null && sanitized != previousAddress) {
+                    gattRefreshPending.value = false
+                }
+                ignoreExceptionSuspend { closeLinkLocked() }
+                if (sanitized != null) openLinkLocked()
+            }
+        }
+        initStateListeners()
+        return true
+    }
+
+    // ── Session-bound client access ─────────────────────────────────────────
+
+    override fun clientForSession(session: RadioSessionContext): RadioClient? =
+        if (isSessionActive(session)) activeLink.value?.link?.client else null
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun adminSessionStatus(node: NodeId): Flow<AdminSessionStatus> = activeLink.flatMapLatest {
+        it?.link?.client?.adminSessionStatus(node) ?: flowOf(AdminSessionStatus.NoSession)
+    }
+
+    override fun requestNodeDbRefresh(session: RadioSessionContext): Boolean =
+        clientForSession(session)?.requestNodeDbRefresh() == true
+
+    /** Runs [send] on [session]'s client while that session owns admission; teardown does not wait for the handoff. */
+    private inline fun <T> withAdmittedClient(session: RadioSessionContext?, send: (ActiveLink) -> T?): T? {
+        val open = activeRadioSession?.takeIf { it.scope.isActive && (session == null || it.active.context == session) }
+        val link = activeLink.value
+        if (open == null || link == null) return null
+        return safeCatching { send(link) }.onFailure { Logger.w(it) { "Active session handoff failed" } }.getOrNull()
+    }
+
+    override fun sendPaced(session: RadioSessionContext, packet: MeshPacket): PacedMessageHandle? =
+        withAdmittedClient(session) { it.link.client.sendPaced(packet) }
+
+    override fun tryLockdown(session: RadioSessionContext, auth: LockdownAuth): Boolean {
+        val sent = withAdmittedClient(session) { it.link.client.tryLockdown(auth) } == true
+        if (sent) meshActivity.tryEmit(MeshActivity.Send)
+        return sent
+    }
+
+    override suspend fun deliverMqttProxy(message: MqttClientProxyMessage): Boolean {
+        val sent = withAdmittedClient(null) { it.link.client.mqttProxy.deliver(message) } == true
+        if (sent) meshActivity.tryEmit(MeshActivity.Send)
+        return sent
+    }
+
+    override fun reportReceiveActivity() {
+        meshActivity.tryEmit(MeshActivity.Receive)
+    }
+
+    override fun reportSendActivity() {
+        meshActivity.tryEmit(MeshActivity.Send)
+    }
+}

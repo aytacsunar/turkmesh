@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rehber #5: ESP32 18650 Pil / Mini UPS — Meshtastic Kurulum Kılavuzu</title>
+  <link rel="stylesheet" href="makale.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="back-link" href="../kurulum_semalari_kilavuzu.html">← Tüm Kurulum Şemaları (13 Rehber)</a>
+      <div class="top-actions">
+        <a class="btn" href="../schematics/esp32_tp4056_18650_sema.png" target="_blank" rel="noopener">🖼️ Tam Boy PNG</a>
+        <a class="btn" href="../schematics/esp32_tp4056_18650_sema.svg" target="_blank" rel="noopener">📐 SVG İndir</a>
+        <button class="btn btn-primary" onclick="window.print()">🖨️ PDF / Yazdır</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc">
+      <div class="toc-title">📑 İçindekiler</div>
+      <a href="#ozet">1. Genel Bakış</a>
+      <a href="#sema">2. Bağlantı Şeması</a>
+      <a href="#malzemeler">3. Malzeme Listesi</a>
+      <a href="#pinler">4. Bağlantı Tablosu</a>
+      <a href="#adimlar">5. Adım Adım Kurulum</a>
+      <a href="#ayarlar">6. Yazılım &amp; Ayarlar</a>
+      <a href="#uyarilar">7. Kritik Uyarılar</a>
+      <a href="#sss">8. Sorun Giderme</a>
+    </aside>
+
+    <main class="article">
+      <div class="badges">
+        <span class="badge b-map">Rehber #5 / 13</span>
+        <span class="badge b-pwr">18650 Mini UPS</span><span class="badge b-esp">MT3608 5.0V Boost</span><span class="badge b-nrf">Elektrik Kesintisine Karşı</span>
+      </div>
+
+      <h1>ESP32 + TP4056 + 18650 + MT3608 (5.0V) Pil ve Mini UPS Besleme Rehberi</h1>
+      <p class="lead">Evdeki ESP32 Meshtastic istasyonunuzun elektrik kesintisinde kapanmaması (Mini UPS) veya taşınabilir 18650 pille +20 dBm kararlı çalışması için korumalı 5.0V yükseltici güç devresi.</p>
+
+      <div class="meta-grid">
+        
+        <div class="meta-box">
+          <div class="meta-lbl">Zorluk</div>
+          <div class="meta-val">🟡 Orta</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Kurulum Süresi</div>
+          <div class="meta-val">20 Dakika</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Tahmini Maliyet</div>
+          <div class="meta-val">~120 – 200 TL (pilsiz) / 280 – 450 TL (pille)</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Yedek Süresi</div>
+          <div class="meta-val">1× 18650 ile ~20–35 Saat</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-lbl">Kritik Adım</div>
+          <div class="meta-val">MT3608'i Önce 5.0V Ayarla!</div>
+        </div>
+      </div>
+
+      <h2 id="ozet">1. Genel Bakış &amp; Kimler İçin Uygun?</h2>
+      <p>NodeMCU ESP-32S kartı <code>5V (VIN)</code> girişinden beslenir; tek bir 18650 pilin voltajı ise 3.2V–4.2V arasında değişir. Bu devre, <strong>DW01 korumalı TP4056</strong> ile pili güvenle şarj eder, <strong>MT3608 Step-Up (Boost)</strong> modülü ile pil voltajını tam <strong>5.00V</strong>'a yükseltir ve elektrik kesildiğinde ESP32'nin hiç kapanmadan pilden devam etmesini sağlar.</p>
+
+      <h2 id="sema">2. Yüksek Çözünürlüklü Bağlantı Şeması</h2>
+      <div class="schema-card">
+        <div class="schema-img-wrap" title="Büyütmek için tıklayın">
+          <img src="../schematics/esp32_tp4056_18650_sema.png" alt="ESP32 + TP4056 + 18650 + MT3608 (5.0V) Pil ve Mini UPS Besleme Rehberi" />
+        </div>
+        <div class="schema-caption">
+          <span>🔍 Tam ekran yakınlaştırmak için şemanın üzerine tıklayın.</span>
+          <a class="btn" href="../schematics/esp32_tp4056_18650_sema.png" target="_blank" rel="noopener">↗ Yeni Sekmede Aç</a>
+        </div>
+      </div>
+
+      <h2 id="malzemeler">3. Malzeme Listesi (İnteraktif Kontrol)</h2>
+      <div class="bom-progress">
+        <span id="bomPct">0/6 hazır (0%)</span>
+        <div class="bom-bar-wrap"><div class="bom-bar" id="bomBar"></div></div>
+      </div>
+      <ul class="bom-list">
+        
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× DW01A Korumalı TP4056</strong> (USB-C girişli, OUT+/OUT- çıkışlı)</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× 18650 Li-Ion Pil</strong> (3000 mAh, 2× paralel yapılırsa süre 2 katına çıkar)</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× MT3608 DC-DC Step-Up (Boost) Modülü</strong></span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× 1N5819 Schottky Diyot</strong> (PC USB'den geri akım koruması)</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× 470 µF 10V/16V Elektrolitik Kondansatör</strong> (ani TX akımı tamponu)</span>
+          </label>
+        </li>
+        <li>
+          <label class="bom-item">
+            <input type="checkbox" />
+            <span class="bom-text"><strong>1× Multimetre</strong> (MT3608 ayarı için ZORUNLU!)</span>
+          </label>
+        </li>
+      </ul>
+
+      <h2 id="pinler">4. Renk Kodlu Pin-Pin Bağlantı Tablosu</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Renk</th><th>Başlangıç</th><th>Bitiş</th><th>Görev / Not</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+        <td><span class="wire-dot" style="background:#ef4444"></span><strong>Kırmızı</strong></td>
+        <td><code>18650 (+)</code></td>
+        <td><code>TP4056 B+</code></td>
+        <td>Pil Pozitif</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#0f172a"></span><strong>Siyah</strong></td>
+        <td><code>18650 (−)</code></td>
+        <td><code>TP4056 B-</code></td>
+        <td>Pil Negatif</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#ef4444"></span><strong>Kırmızı</strong></td>
+        <td><code>TP4056 OUT+</code></td>
+        <td><code>MT3608 VIN+</code></td>
+        <td>Korumalı Pil Çıkışı</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#0f172a"></span><strong>Siyah</strong></td>
+        <td><code>TP4056 OUT-</code></td>
+        <td><code>MT3608 VIN-</code></td>
+        <td>Ortak Toprak</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#f59e0b"></span><strong>Turuncu</strong></td>
+        <td><code>MT3608 VOUT+ (5.0V)</code></td>
+        <td><code>1N5819 Anot → Katot (Çizgi) → ESP 5V</code></td>
+        <td>Ters Akım Korumalı 5V</td>
+      </tr>
+<tr>
+        <td><span class="wire-dot" style="background:#0284c7"></span><strong>Mavi</strong></td>
+        <td><code>470 µF (+ / −)</code></td>
+        <td><code>ESP 5V (+) ile GND (−) Arası</code></td>
+        <td>Brownout Önleyici Tampon</td>
+      </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="adimlar">5. Adım Adım Güvenli Montaj Rehberi</h2>
+      <ol class="steps-list">
+        
+        <li>
+          <span class="step-title">TP4056 ve Pili Bağla</span>
+          <span>18650 pili <code>B+ / B-</code> uçlarına, <code>OUT+ / OUT-</code> çıkışlarını ise <code>MT3608 VIN+ / VIN-</code> girişine bağlayın. <strong>ESP32 henüz kesinlikle bağlı olmamalı!</strong></span>
+        </li>
+        <li>
+          <span class="step-title">MT3608 Çıkışını Multimetreyle 5.0V Ayarla</span>
+          <span>Multimetreyi DC Voltaj (20V) kademesine alıp <code>MT3608 VOUT+ / VOUT-</code> ucunu ölçün. Pirinç trimpot vidasını yavaşça çevirerek çıkışı <strong>5.2V</strong> yapın (1N5819 diyot ~0.2V düşüreceği için ESP'ye tam <code>5.0V</code> ulaşır).</span>
+        </li>
+        <li>
+          <span class="step-title">1N5819 Diyot ve 470 µF Kondansatör</span>
+          <span><code>1N5819</code>'un gri çizgili (katot) tarafı ESP32'nin <code>5V</code> pinine bakacak şekilde seri bağlayın. <code>470 µF</code> kondansatörün uzun (+) bacağını <code>5V</code>'a, beyaz şeritli (−) bacağını <code>GND</code>'ye takın.</span>
+        </li>
+        <li>
+          <span class="step-title">ESP32'yi Bağla ve Kesinti Testi Yap</span>
+          <span>ESP32'ye enerji verip çalıştığını görün. Ardından TP4056'nın USB adaptörünü fişten çekin — ESP32'nin hiç reset atmadan çalışmaya devam ettiğini doğrulayın.</span>
+        </li>
+      </ol>
+
+      <h2 id="ayarlar">6. Beklenen Çalışma Süresi (Tek 3000 mAh 18650 ile)</h2>
+      <div class="code-block">
+        <button class="copy-btn">📋 Kopyala</button>
+        <pre>Wi-Fi Kapalı (Saf RF + BT, ~65 mA) : ~28 – 34 saat kesintisiz
+Wi-Fi Açık   (MQTT Gateway, ~125 mA): ~15 – 18 saat kesintisiz
+2× Paralel 18650 (6000 mAh)         : Süreler 2 katına çıkar!</pre>
+      </div>
+
+      <h2 id="uyarilar">7. Kritik Uyarılar ve Olası Hatalar</h2>
+      <div class="callout callout-danger">
+        <div class="callout-title">⚠️ Enerji Vermeden Önce Mutlaka Okuyun</div>
+        <ul>
+          <li><strong>EN KRİTİK UYARI (MT3608):</strong> MT3608 fabrikadan <strong>12V–24V</strong> ayarlı çıkabilir! Multimetre ile 5V'a düşürmeden ESP32'ye bağlarsanız kart saniyesinde yanar.</li><li><strong>Kondansatör Kutbu:</strong> <code>470 µF</code> elektrolitik kondansatörün beyaz şeritli bacağı <code>GND</code>'dir; ters bağlanırsa şişip patlayabilir.</li><li><strong>TP4056 1A Sınırı:</strong> Şarj adaptörü takılıyken hem pili şarj edip hem ESP32'yi beslemek TP4056'yı ısıtabilir; Wi-Fi açık sürekli kullanımda 2A destekli UPS kartı veya 12V sistem (Rehber #10) tercih edin.</li>
+        </ul>
+      </div>
+
+      <h2 id="sss">8. Sık Sorulan Sorular &amp; Sorun Giderme</h2>
+      
+      <details class="faq" open>
+        <summary>❓ MT3608 vidasını çeviriyorum ama voltaj değişmiyor?</summary>
+        <p>Çok turlu trimpotlarda voltaj değişimi başlamadan önce 5–10 tam tur çevirmek gerekebilir; saat yönünün tersine veya saat yönüne yavaşça çevirerek multimetreyi izleyin.</p>
+      </details>
+      <details class="faq">
+        <summary>❓ Elektrik gelince kendiliğinden tekrar şarj eder mi?</summary>
+        <p>Evet, TP4056 otomatik olarak 4.20V'a kadar şarj edip yeşil/mavi LED ile şarjı keser.</p>
+      </details>
+
+      <nav class="art-nav">
+        <a class="nav-card prev" href="04-nrf-pil-olcum-100k.html">
+          <div class="nav-dir">◀ Önceki Rehber</div>
+          <div class="nav-title">#4 nRF52840 Pil Ölçümü (2× 100kΩ)</div>
+        </a>
+        <a class="nav-card next" href="06-esp32d-ntr08-diy-v1.html">
+          <div class="nav-dir">Sonraki Rehber ▶</div>
+          <div class="nav-title">#6 ESP32-32D ↔ NTR08 (DIY v1)</div>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <footer>
+    Meshtastic Türkiye / İzmir BGZ Kurulum Bilgi Bankası • Rehber #5 • Yazdırmak veya PDF almak için <code>Ctrl + P</code> kullanabilirsiniz.
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <div class="lb-bar">
+      <strong>ESP32 + TP4056 + 18650 + MT3608 (5.0V) Pil ve Mini UPS Besleme Rehberi</strong>
+      <div class="lb-controls">
+        <button class="lb-btn" id="lbZoomOut">−</button>
+        <button class="lb-btn" id="lbZoomReset">100%</button>
+        <button class="lb-btn" id="lbZoomIn">+</button>
+        <button class="lb-btn" id="lbClose">✕ Kapat</button>
+      </div>
+    </div>
+    <div class="lb-stage">
+      <img id="lbImg" src="" alt="ESP32 + TP4056 + 18650 + MT3608 (5.0V) Pil ve Mini UPS Besleme Rehberi" />
+    </div>
+  </div>
+
+  <script src="makale.js"></script>
+</body>
+</html>

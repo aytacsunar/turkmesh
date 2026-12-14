@@ -1,0 +1,30 @@
+name: Build TurkMesh Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout TurkMesh
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Gradle & Android SDK Setup
+        uses: ./.github/actions/gradle-setup
+        with:
+          dependency_graph: disabled
+
+      - name: Assemble TurkMesh F-Droid Debug APK (Turkish Included)
+        run: ./gradlew :androidApp:assembleFdroidDebug -Pmeshtastic.disableAbiSplits=true -Dorg.gradle.isolated-projects=false --stacktrace
+
+      - name: Upload TurkMesh APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TurkMesh-fdroid-debug-apk
+          path: androidApp/build/outputs/apk/fdroid/debug/*.apk
+          retention-days: 30

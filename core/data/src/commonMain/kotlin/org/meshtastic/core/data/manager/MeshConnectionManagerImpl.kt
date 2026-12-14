@@ -1,0 +1,516 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.core.data.manager
+
+import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.meshtastic.core.common.di.ServiceScope
+import org.meshtastic.core.common.util.handledLaunch
+import org.meshtastic.core.common.util.nowMillis
+import org.meshtastic.core.common.util.safeCatching
+import org.meshtastic.core.model.DeviceType
+import org.meshtastic.core.model.InterfaceId
+import org.meshtastic.core.model.TelemetryType
+import org.meshtastic.core.repository.AppWidgetUpdater
+import org.meshtastic.core.repository.DataPair
+import org.meshtastic.core.repository.HistoryManager
+import org.meshtastic.core.repository.LocalNodeUnavailableException
+import org.meshtastic.core.repository.MeshConnectionManager
+import org.meshtastic.core.repository.MeshLocationManager
+import org.meshtastic.core.repository.MeshNotificationManager
+import org.meshtastic.core.repository.MeshWorkerManager
+import org.meshtastic.core.repository.MqttManager
+import org.meshtastic.core.repository.NodeManager
+import org.meshtastic.core.repository.NodeRepository
+import org.meshtastic.core.repository.NodeRestartTracker
+import org.meshtastic.core.repository.PacketHandler
+import org.meshtastic.core.repository.PacketRepository
+import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.repository.RadioConfigRepository
+import org.meshtastic.core.repository.RadioInterfaceService
+import org.meshtastic.core.repository.RadioRequestRejectedException
+import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.repository.ServiceRepository
+import org.meshtastic.core.repository.UiPrefs
+import org.meshtastic.proto.LocalStats
+import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.PortNum
+import org.meshtastic.proto.Position
+import org.meshtastic.proto.Telemetry
+import org.meshtastic.sdk.AdminResult
+import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.MeshtasticException
+import org.meshtastic.sdk.NodeId
+import org.meshtastic.sdk.RadioClient
+import org.meshtastic.sdk.send
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.DurationUnit
+
+@Suppress("LongParameterList", "TooManyFunctions")
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class MeshConnectionManagerImpl(
+    private val radioInterfaceService: RadioInterfaceService,
+    private val serviceRepository: ServiceRepository,
+    private val serviceNotifications: MeshNotificationManager,
+    private val uiPrefs: UiPrefs,
+    private val packetHandler: PacketHandler,
+    private val nodeRepository: NodeRepository,
+    private val locationManager: MeshLocationManager,
+    private val mqttManager: MqttManager,
+    private val historyManager: HistoryManager,
+    private val radioConfigRepository: RadioConfigRepository,
+    private val nodeManager: NodeManager,
+    private val analytics: PlatformAnalytics,
+    private val packetRepository: PacketRepository,
+    private val workerManager: MeshWorkerManager,
+    private val appWidgetUpdater: AppWidgetUpdater,
+    private val scope: ServiceScope,
+    private val nodeRestartTracker: NodeRestartTracker,
+) : MeshConnectionManager {
+    /**
+     * Serializes [onLinkPhase] to prevent TOCTOU races when multiple coroutines emit state transitions concurrently
+     * (e.g. flow collector vs. sleep-timeout coroutine).
+     */
+    private val connectionMutex = Mutex()
+
+    private var locationRequestsJob: Job? = null
+    private var postHandshakeRequestsJob: Job? = null
+    private val locationRejectionLogged = atomic(false)
+
+    private var connectTimeMsec = 0L
+    private var connectionRestored = false
+
+    init {
+        // The radio service publishes the SDK client's state; this ends what a session started when its link goes down.
+        // Guarded per-emission: one uncaught throw here would kill the collector for the rest of the process.
+        serviceRepository.connectionState
+            .map { it.linkPhase() }
+            .distinctUntilChanged()
+            // The state the process starts in ended no session.
+            .drop(1)
+            .onEach { phase ->
+                safeCatching { onLinkPhase(phase) }
+                    .onFailure { Logger.e(it) { "Connection teardown failed for $phase; collector kept alive" } }
+            }
+            .launchIn(scope)
+
+        // Ensure notification title and content stay in sync with state changes
+        serviceRepository.connectionState
+            .distinctUntilChangedBy { it::class }
+            .onEach { updateStatusNotification() }
+            .launchIn(scope)
+
+        // An expected node restart ends when the post-reboot config handshake completes.
+        serviceRepository.connectionState
+            .onEach { if (it == ConnectionState.Connected) nodeRestartTracker.onConnected() }
+            .launchIn(scope)
+
+        scope.launch {
+            try {
+                appWidgetUpdater.updateAll()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                Logger.e(e) { "Failed to kickstart LocalStatsWidget" }
+            }
+        }
+
+        nodeRepository.myNodeInfo
+            .onEach { myNodeEntity ->
+                locationRequestsJob?.cancel()
+                locationRejectionLogged.value = false
+                if (myNodeEntity != null) {
+                    locationRequestsJob =
+                        uiPrefs
+                            .shouldProvideNodeLocation(myNodeEntity.myNodeNum)
+                            .onEach { shouldProvide ->
+                                if (shouldProvide) {
+                                    locationManager.start(scope) { pos ->
+                                        val failure = safeCatching { sendOwnPosition(pos) }.exceptionOrNull()
+                                        when (failure) {
+                                            null -> locationRejectionLogged.value = false
+
+                                            is RadioRequestRejectedException ->
+                                                logLocationSendFailure(
+                                                    failure,
+                                                    "Location update was rejected by the radio session",
+                                                )
+
+                                            is LocalNodeUnavailableException ->
+                                                logLocationSendFailure(
+                                                    failure,
+                                                    "Location update is waiting for local node identity",
+                                                )
+
+                                            else ->
+                                                Logger.e(failure) {
+                                                    "Location update failed unexpectedly; collector kept alive"
+                                                }
+                                        }
+                                        failure == null
+                                    }
+                                } else {
+                                    locationRejectionLogged.value = false
+                                    locationManager.stop()
+                                }
+                            }
+                            .launchIn(scope)
+                }
+            }
+            .launchIn(scope)
+    }
+
+    private suspend fun onLinkPhase(phase: LinkPhase) = connectionMutex.withLock {
+        when (phase) {
+            LinkPhase.Asleep -> handleDeviceSleep()
+
+            LinkPhase.Down -> handleDisconnected()
+
+            LinkPhase.Pending,
+            LinkPhase.Up,
+            -> Unit
+        }
+    }
+
+    private fun tearDownConnection() {
+        postHandshakeRequestsJob?.cancel()
+        postHandshakeRequestsJob = null
+        locationManager.stop()
+        mqttManager.stop()
+    }
+
+    private fun handleDeviceSleep() {
+        connectionRestored = true
+        tearDownConnection()
+
+        if (connectTimeMsec != 0L) {
+            val now = nowMillis
+            val duration = now - connectTimeMsec
+            connectTimeMsec = 0L
+            analytics.track(
+                EVENT_CONNECTED_SECONDS,
+                DataPair(EVENT_CONNECTED_SECONDS, duration.milliseconds.toDouble(DurationUnit.SECONDS)),
+            )
+        }
+    }
+
+    private fun handleDisconnected() {
+        connectionRestored = false
+        connectTimeMsec = 0L
+        tearDownConnection()
+        // A different radio may connect next, and localStats only overwrites on a fresh local_stats telemetry
+        // packet - without this, signal-quality rating would silently blend the *previous* radio's noise floor into
+        // the new one's readings until it gets around to reporting its own. Clearing back to "no reading yet" makes
+        // that gap an explicit SNR-only fallback (design#15) instead of a stale, wrong number.
+        nodeRepository.updateLocalStats(LocalStats.Builder().build())
+
+        analytics.track(
+            EVENT_MESH_DISCONNECT,
+            DataPair(KEY_NUM_NODES, nodeManager.nodeDBbyNodeNum.size),
+            DataPair(KEY_NUM_ONLINE, nodeManager.nodeDBbyNodeNum.values.count { it.isOnline }),
+        )
+        analytics.track(EVENT_NUM_NODES, DataPair(KEY_NUM_NODES, nodeManager.nodeDBbyNodeNum.size))
+    }
+
+    override fun clearRadioConfig() {
+        scope.handledLaunch {
+            radioConfigRepository.clearLocalConfig()
+            radioConfigRepository.clearChannelSet()
+            radioConfigRepository.clearLocalModuleConfig()
+        }
+    }
+
+    override fun onRadioConfigLoaded() {
+        packetHandler.rearmSendAckTimeouts()
+        scope.handledLaunch {
+            val queuedPackets = packetRepository.getQueuedPackets()
+            queuedPackets.forEach { packet ->
+                try {
+                    workerManager.enqueueSendMessage(packet.id)
+                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    Logger.e(e) { "Failed to enqueue queued packet worker" }
+                }
+            }
+        }
+    }
+
+    override suspend fun onNodeDbReady() {
+        connectTimeMsec = nowMillis
+        schedulePostHandshakeRequests()
+
+        // Start MQTT if enabled
+        scope.handledLaunch {
+            val moduleConfig = radioConfigRepository.moduleConfigFlow.first()
+            mqttManager.startProxy(
+                moduleConfig.mqtt?.enabled == true,
+                moduleConfig.mqtt?.proxy_to_client_enabled == true,
+            )
+        }
+
+        reportConnection()
+    }
+
+    private suspend fun schedulePostHandshakeRequests() = connectionMutex.withLock {
+        postHandshakeRequestsJob?.cancelAndJoin()
+        postHandshakeRequestsJob = null
+        val myNodeNum = nodeManager.myNodeNum.value
+        val session = radioInterfaceService.activeSession.value
+        if (myNodeNum == null || session == null) {
+            Logger.w { "Skipping post-handshake requests because the connected local-node state is unavailable" }
+            return@withLock
+        }
+        postHandshakeRequestsJob = scope.handledLaunch {
+            // The requests are independent. One unexpected request failure must not cancel the others, and
+            // teardown serializes with this job publication through connectionMutex.
+            supervisorScope {
+                listOf(TelemetryType.LOCAL_STATS, TelemetryType.DEVICE).forEach { type ->
+                    launch {
+                        retryPostHandshakeRequest(
+                            label = "$type telemetry request",
+                            myNodeNum = myNodeNum,
+                            session = session,
+                        ) {
+                            requestLocalTelemetry(type, myNodeNum, session)
+                        }
+                    }
+                }
+                launch {
+                    val config = radioConfigRepository.moduleConfigFlow.first().store_forward ?: return@launch
+                    retryPostHandshakeRequest(
+                        label = "History replay",
+                        myNodeNum = myNodeNum,
+                        session = session,
+                    ) {
+                        historyManager.requestHistoryReplay(
+                            trigger = "onNodeDbReady",
+                            myNodeNum = myNodeNum,
+                            storeForwardConfig = config,
+                            transport = "Unknown",
+                            session = session,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun logLocationSendFailure(failure: Throwable, warning: String) {
+        if (locationRejectionLogged.compareAndSet(expect = false, update = true)) {
+            Logger.w(failure) { warning }
+        } else {
+            Logger.d { "$warning (still pending)" }
+        }
+    }
+
+    /** The client of [session], or of the active session when none is given, while that session is active. */
+    private fun activeClient(operation: String, session: RadioSessionContext? = null): RadioClient {
+        val target = session ?: radioInterfaceService.activeSession.value
+        return target?.let(radioInterfaceService::clientForSession) ?: throw RadioRequestRejectedException(operation)
+    }
+
+    /** Sends the phone's fix to our own node with the send builder, so its time and precision survive. */
+    private suspend fun sendOwnPosition(pos: Position) {
+        val myNum = nodeManager.myNodeNum.value ?: throw LocalNodeUnavailableException("Position update")
+        val client = activeClient("Position update")
+        try {
+            client.send {
+                data(PortNum.POSITION_APP, pos.encode())
+                to(NodeId(myNum))
+                priority(MeshPacket.Priority.BACKGROUND)
+            }
+        } catch (e: MeshtasticException) {
+            throw RadioRequestRejectedException("Position update").apply { addSuppressed(e) }
+        }
+        if (radioConfigRepository.localConfigFlow.first().position?.fixed_position != true) {
+            nodeManager.handleReceivedPosition(myNum, myNum, pos, nowMillis)
+        }
+    }
+
+    /** Asks our own node for [type] telemetry, only while [session] is still active. */
+    private suspend fun requestLocalTelemetry(type: TelemetryType, myNodeNum: Int, session: RadioSessionContext) {
+        val operation = "$type telemetry request"
+        val telemetry = activeClient(operation, session).telemetry
+        val local = type == TelemetryType.LOCAL_STATS
+        val result =
+            try {
+                if (local) telemetry.requestLocalStats() else telemetry.requestDevice(NodeId(myNodeNum))
+            } catch (e: MeshtasticException) {
+                throw RadioRequestRejectedException(operation).apply { addSuppressed(e) }
+            }
+        // An unanswered request retries like a refused one, within the same attempt cap.
+        if (result !is AdminResult.Success) {
+            Logger.d { "$operation answered $result" }
+            throw RadioRequestRejectedException(operation)
+        }
+    }
+
+    private fun ownsPostHandshakeRequests(myNodeNum: Int, session: RadioSessionContext): Boolean =
+        radioInterfaceService.isSessionActive(session) && nodeManager.myNodeNum.value == myNodeNum
+
+    private suspend fun retryPostHandshakeRequest(
+        label: String,
+        myNodeNum: Int,
+        session: RadioSessionContext,
+        send: suspend () -> Unit,
+    ) {
+        var rejectionCount = 0
+        var rejectionLogged = false
+        var complete = false
+        while (!complete && ownsPostHandshakeRequests(myNodeNum, session)) {
+            try {
+                send()
+                complete = true
+            } catch (e: RadioRequestRejectedException) {
+                rejectionCount++
+                val exhausted = rejectionCount >= MAX_POST_HANDSHAKE_ADMISSION_ATTEMPTS
+                if (exhausted) {
+                    Logger.w(e) { "$label abandoned after $rejectionCount radio rejections" }
+                } else {
+                    if (!rejectionLogged) {
+                        Logger.w(e.suppressedExceptions.firstOrNull()) {
+                            "$label rejected; waiting for the radio session to accept it"
+                        }
+                        rejectionLogged = true
+                    } else {
+                        Logger.d { "$label still waiting for the radio session to accept it" }
+                    }
+                    delay(postHandshakeAdmissionRetryDelay(rejectionCount))
+                }
+                complete = exhausted
+            } catch (e: LocalNodeUnavailableException) {
+                Logger.w(e) { "$label stopped because the local node became unavailable" }
+                complete = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                Logger.w(e) { "$label failed after the handshake" }
+                complete = true
+            }
+        }
+    }
+
+    private fun reportConnection() {
+        val myNode = nodeManager.getMyNodeInfo()
+        val radioModel = DataPair(KEY_RADIO_MODEL, myNode?.model ?: "unknown")
+        analytics.track(
+            EVENT_MESH_CONNECT,
+            DataPair(KEY_NUM_NODES, nodeManager.nodeDBbyNodeNum.size),
+            DataPair(KEY_NUM_ONLINE, nodeManager.nodeDBbyNodeNum.values.count { it.isOnline }),
+            radioModel,
+        )
+
+        // DataDog RUM custom action matching Apple's "connect" event for cross-platform analytics.
+        val transportType = currentDeviceType()?.name ?: currentVirtualInterface()?.name
+        analytics.trackConnect(
+            firmwareVersion = myNode?.firmwareVersion,
+            transportType = transportType,
+            hardwareModel = myNode?.model,
+            nodes = nodeManager.nodeDBbyNodeNum.size,
+            connectionRestored = connectionRestored,
+        )
+    }
+
+    override fun updateTelemetry(t: Telemetry) {
+        t.local_stats?.let { nodeRepository.updateLocalStats(it) }
+        updateStatusNotification(t)
+    }
+
+    private fun currentDeviceType(): DeviceType? =
+        radioInterfaceService.getDeviceAddress()?.let { DeviceType.fromAddress(it) }
+
+    private fun currentVirtualInterface(): InterfaceId? =
+        radioInterfaceService.getDeviceAddress()?.firstOrNull()?.let(InterfaceId::forIdChar)?.takeIf { it.isVirtual }
+
+    override fun updateStatusNotification(telemetry: Telemetry?) {
+        val state = serviceRepository.connectionState.value
+        // During an expected node restart the disconnect is transient; keep the persistent notification on the
+        // connecting presentation instead of flashing "disconnected".
+        val presented =
+            if (state.linkPhase() == LinkPhase.Down && nodeRestartTracker.restartExpected.value) {
+                ConnectionState.Connecting(attempt = 1)
+            } else {
+                state
+            }
+        serviceNotifications.updateServiceStateNotification(presented, telemetry = telemetry)
+    }
+
+    companion object {
+        internal const val MAX_POST_HANDSHAKE_ADMISSION_ATTEMPTS = 8
+        private val POST_HANDSHAKE_ADMISSION_INITIAL_RETRY_DELAY = 1.seconds
+        private const val POST_HANDSHAKE_ADMISSION_MAX_BACKOFF_EXPONENT = 3
+
+        internal fun postHandshakeAdmissionRetryDelay(rejectionCount: Int): Duration {
+            require(rejectionCount > 0) { "rejectionCount must be positive" }
+            val exponent = (rejectionCount - 1).coerceAtMost(POST_HANDSHAKE_ADMISSION_MAX_BACKOFF_EXPONENT)
+            return POST_HANDSHAKE_ADMISSION_INITIAL_RETRY_DELAY * (1 shl exponent)
+        }
+
+        private const val EVENT_CONNECTED_SECONDS = "connected_seconds"
+        private const val EVENT_MESH_DISCONNECT = "mesh_disconnect"
+        private const val EVENT_NUM_NODES = "num_nodes"
+        private const val EVENT_MESH_CONNECT = "mesh_connect"
+
+        private const val KEY_NUM_NODES = "num_nodes"
+        private const val KEY_NUM_ONLINE = "num_online"
+        private const val KEY_RADIO_MODEL = "radio_model"
+    }
+}
+
+/** What a connection state means for the work a session started. */
+private enum class LinkPhase {
+    Up,
+    Asleep,
+    Down,
+    Pending,
+}
+
+private fun ConnectionState.linkPhase(): LinkPhase = when (this) {
+    ConnectionState.Connected -> LinkPhase.Up
+
+    is ConnectionState.DeviceSleeping -> LinkPhase.Asleep
+
+    ConnectionState.Disconnected,
+    ConnectionState.Disconnecting,
+    is ConnectionState.Failed,
+    is ConnectionState.Reconnecting,
+    -> LinkPhase.Down
+
+    is ConnectionState.Connecting,
+    is ConnectionState.Configuring,
+    -> LinkPhase.Pending
+}
