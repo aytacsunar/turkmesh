@@ -319,7 +319,7 @@ class SettingsViewModel(
             val notePart = customNote.trim().take(60).let { if (it.isNotEmpty()) " | $it" else "" }
             val sosMessage = "ACIL SOS [$tag] $locText | $batText$notePart | Yardim gerekiyor!"
             sendMessageUseCase.invoke(
-                str = sosMessage,
+                text = sosMessage,
                 contactKey = "0${NodeAddress.ID_BROADCAST}",
                 replyId = null,
             )
