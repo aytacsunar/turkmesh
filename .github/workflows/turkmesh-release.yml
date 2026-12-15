@@ -1,0 +1,65 @@
+name: Build TurkMesh Release (AAB + APK)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Sürüm Adı (ör. 1.0.0)"
+        required: false
+        default: "1.0.0"
+
+jobs:
+  build-release:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout TurkMesh
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Gradle & Android SDK Setup
+        uses: ./.github/actions/gradle-setup
+        with:
+          dependency_graph: disabled
+
+      - name: Decode Release Keystore & Write keystore.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::GitHub Secrets eksik! Settings -> Secrets -> Actions altina KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS ve KEY_PASSWORD ekleyin."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > androidApp/turkmesh-release.jks
+          cat <<EOF > keystore.properties
+          storeFile=turkmesh-release.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+
+      - name: Build Signed Release AAB (Google Play) & APK (Direct)
+        env:
+          VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
+        run: |
+          ./gradlew :androidApp:bundleFdroidRelease :androidApp:assembleFdroidRelease \
+            -Pmeshtastic.disableAbiSplits=true \
+            -Dorg.gradle.isolated-projects=false \
+            --stacktrace
+
+      - name: Upload Signed Play Store AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: TurkMesh-playstore-release-aab
+          path: androidApp/build/outputs/bundle/fdroidRelease/*.aab
+          retention-days: 30
+
+      - name: Upload Signed Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TurkMesh-release-apk
+          path: androidApp/build/outputs/apk/fdroid/release/*.apk
+          retention-days: 30
