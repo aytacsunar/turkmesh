@@ -1,3 +1,6 @@
-Google TV with a remote. Print name tags and channel labels on a Niimbot printer. A warning when your node is in transparent mode. Custom durations in settings. Nightly firmware without the hidden-features unlock. Screen reader labels. Maps on web.
-
-Full release notes: https://github.com/meshtastic/Meshtastic-Android/releases
+TurkMesh 1.0 İlk Sürüm:
+• %100 Türkçe arayüz ve radyo ayar açıklamaları
+• Tek tık TA_Mesh (EU_868 / MEDIUM_FAST) kurulumu
+• GPS ve pil yüzdeli Tek Tuş ACİL SOS
+• 13 makalelik çevrimdışı donanım kurulum rehberi
+• Özgün Ay-Yıldız Mesh ikonu ve kırmızı TurkMesh teması
