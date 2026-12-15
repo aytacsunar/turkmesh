@@ -35,6 +35,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.app.BuildConfig
 import org.meshtastic.app.di.AndroidAppMainAccessors
 import org.meshtastic.appshell.MeshtasticMainScreen
+import org.meshtastic.core.navigation.TopLevelDestination
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.navigation.rememberMultiBackstack
 import org.meshtastic.core.resources.Res
@@ -55,6 +56,7 @@ fun MainScreen(viewModel: UIViewModel = metroViewModel()) {
 
     MeshtasticMainScreen(
         multiBackstack = multiBackstack,
+        visibleDestinations = TopLevelDestination.entries.filter { it != TopLevelDestination.Map },
         // The top edge is each screen's: app bars draw under the status bar. Sides and bottom, IME included, stay here.
         displayModifier =
         Modifier.recalculateWindowInsets()
