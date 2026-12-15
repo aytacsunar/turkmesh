@@ -70,7 +70,26 @@ internal fun PositionInlineContent(
 ) {
     val distance = ourNode?.distance(node)?.takeIf { it > 0 }?.toDistanceString(displayUnits)
 
-    PositionMap(node, distance)
+    // TurkMesh: Inline map, Mesh HUD, and Site Planner hidden while maps are disabled.
+    if (distance != null && distance.isNotEmpty()) {
+        Row(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = MeshtasticIcons.Distance,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = distance,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
     LinkedCoordinatesItem(node = node, displayUnits = displayUnits)
     Spacer(Modifier.height(8.dp))
     FilledTonalButton(
@@ -85,39 +104,6 @@ internal fun PositionInlineContent(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-    if (rememberMeshHudSupported() && node.validPosition != null) {
-        Spacer(Modifier.height(8.dp))
-        FilledTonalButton(
-            onClick = { onAction(NodeDetailAction.Navigate(MapRoute.MeshHud(focusNodeNum = node.num))) },
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-        ) {
-            Icon(MeshtasticIcons.CenterFocusStrong, null, Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = stringResource(Res.string.mesh_hud_open),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-    // Estimate RF coverage for this node in the Site Planner (Google flavor, position-gated).
-    if (LocalSitePlannerAvailable.current && node.validPosition != null) {
-        Spacer(Modifier.height(8.dp))
-        FilledTonalButton(
-            onClick = { onAction(NodeDetailAction.Navigate(MapRoute.Map(sitePlannerNodeNum = node.num))) },
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-        ) {
-            Icon(MeshtasticIcons.CellTower, null, Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = stringResource(Res.string.site_planner_estimate),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 

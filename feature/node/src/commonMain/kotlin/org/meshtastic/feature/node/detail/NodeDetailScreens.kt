@@ -199,15 +199,7 @@ private fun NodeDetailScaffold(
         compassUiState,
         actualCompassViewModel,
         { activeOverlay = null },
-        onOpenMeshHud =
-        if (rememberMeshHudSupported()) {
-            { num ->
-                activeOverlay = null
-                onNavigate(MapRoute.MeshHud(num))
-            }
-        } else {
-            null
-        },
+        onOpenMeshHud = null,
     ) {
         viewModel.handleNodeMenuAction(NodeMenuAction.RequestPosition(it))
     }
