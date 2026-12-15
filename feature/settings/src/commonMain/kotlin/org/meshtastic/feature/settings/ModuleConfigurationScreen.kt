@@ -35,6 +35,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.module_settings
 import org.meshtastic.core.ui.component.ListItem
 import org.meshtastic.feature.settings.component.ExpressiveSection
+import org.meshtastic.feature.settings.component.TurkMeshModeState
 import org.meshtastic.feature.settings.component.RadioAdminAppBar
 import org.meshtastic.feature.settings.navigation.ModuleRoute
 import org.meshtastic.feature.settings.radio.RadioConfigViewModel
@@ -48,16 +49,19 @@ fun ModuleConfigurationScreen(
 ) {
     val state by viewModel.radioConfigState.collectAsStateWithLifecycle()
     val destNode by viewModel.destNode.collectAsStateWithLifecycle()
+    val expertMode by TurkMeshModeState.expertMode.collectAsStateWithLifecycle()
 
     val deviceRole = state.radioConfig.device?.role
     val modules =
-        remember(state.metadata, deviceRole, hiddenFeaturesUnlocked) {
-            if (hiddenFeaturesUnlocked) {
-                // Unlocking bypasses the device's gate, not the platform's: web has no TAK destination.
-                ModuleRoute.entries.filter { it != ModuleRoute.TAK || settingsPlatform.tak }
-            } else {
-                ModuleRoute.filterExcludedFrom(state.metadata, deviceRole)
-            }
+        remember(state.metadata, deviceRole, hiddenFeaturesUnlocked, expertMode) {
+            val baseList =
+                if (hiddenFeaturesUnlocked) {
+                    // Unlocking bypasses the device's gate, not the platform's: web has no TAK destination.
+                    ModuleRoute.entries.filter { it != ModuleRoute.TAK || settingsPlatform.tak }
+                } else {
+                    ModuleRoute.filterExcludedFrom(state.metadata, deviceRole)
+                }
+            if (expertMode) baseList else baseList.filter { it in TurkMeshModeState.basicModules }
         }
 
     Scaffold(

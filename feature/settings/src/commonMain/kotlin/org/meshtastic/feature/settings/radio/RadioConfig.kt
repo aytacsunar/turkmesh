@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.DrawableResource
@@ -80,6 +82,7 @@ import org.meshtastic.core.ui.icon.SystemUpdate
 import org.meshtastic.core.ui.icon.Upload
 import org.meshtastic.feature.settings.RemoteContactsRow
 import org.meshtastic.feature.settings.component.ExpressiveSection
+import org.meshtastic.feature.settings.component.TurkMeshModeState
 import org.meshtastic.feature.settings.navigation.ConfigRoute
 import org.meshtastic.feature.settings.radio.setup.radioSetupRowTitle
 import org.meshtastic.feature.settings.settingsPlatform
@@ -103,6 +106,7 @@ fun RadioConfigItemList(
     val waiting = state.responseState.isWaiting()
     val enabled = radioActionRowsEnabled(state.connected, waiting, isManaged)
     val readable = radioConfigRowsReadable(state.connected, state.isLocal, waiting, isManaged)
+    val expertMode by TurkMeshModeState.expertMode.collectAsState()
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ExpressiveSection(title = stringResource(Res.string.configuration)) {
@@ -127,7 +131,7 @@ fun RadioConfigItemList(
             AdministrationContent(enabled, onNavigate)
         }
 
-        if (state.isLocal) {
+        if (state.isLocal && expertMode) {
             BackupRestoreSection(
                 isManaged = isManaged,
                 enabled = enabled,

@@ -184,16 +184,7 @@ fun EntryProviderScope<NavKey>.nodeDetailGraph(backStack: NavBackStack<NavKey>) 
         PositionLogScreen(
             viewModel = metricsViewModel,
             onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
-            onOpenMeshHud =
-            if (rememberMeshHudSupported()) {
-                {
-                    backStack.navigateFromNodeDetail(
-                        MapRoute.MeshHud(focusNodeNum = args.destNum, trackNodeNum = args.destNum),
-                    )
-                }
-            } else {
-                null
-            },
+            onOpenMeshHud = null,
         )
     }
 
